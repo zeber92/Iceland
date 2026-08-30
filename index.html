@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Iceland</title>
+  <meta name="theme-color" content="#090e17">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Iceland">
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-dark: #090e17;
+      --card-bg: #131c2a;
+      --card-border: #1e2c40;
+      --card-active: rgba(56, 189, 248, 0.12);
+      --card-active-border: #38bdf8;
+      --accent-cyan: #38bdf8;
+      --accent-blue: #0284c7;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --nav-bg: rgba(13, 21, 32, 0.95);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', 'Noto Sans TC', sans-serif;
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      height: 100vh;
+      height: 100dvh; 
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      background: var(--nav-bg);
+      border-bottom: 1px solid var(--card-border);
+      padding: env(safe-area-inset-top, 10px) 16px 10px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-shrink: 0;
+      z-index: 50;
+    }
+    .brand-title {
+      font-size: 1.15rem;
+      font-weight: 800;
+      background: linear-gradient(135deg, #ffffff, var(--accent-cyan));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+    /* 台灣時間樣式 */
+    .brand-sub { 
+      font-size: 0.76rem; 
+      color: var(--accent-amber); 
+      font-weight: 700;
+      margin-top: 1px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+    
+    .btn-gps-toggle, .hamburger-btn {
+      background: rgba(56, 189, 248, 0.15);
+      border: 1px solid var(--accent-cyan);
+      color: var(--accent-cyan);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 6px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .btn-gps-toggle:hover, .hamburger-btn:hover { background: var(--accent-cyan); color: #000; }
+    .hamburger-btn { font-size: 1rem; padding: 5px 10px; }
+
+    .app-workspace {
+      flex: 1;
+      display: flex;
+      overflow: hidden;
+      position: relative;
+      flex-direction: column;
+    }
+
+    .left-panel {
+      width: 100%;
+      height: 100%;
+      flex-shrink: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-dark);
+      transition: height 0.35s ease;
+    }
+    .right-panel {
+      width: 100%;
+      height: 0;
+      overflow: hidden;
+      position: relative;
+      background: var(--bg-dark);
+      transition: height 0.35s ease;
+    }
+    
+    .app-workspace.map-open .left-panel { height: 50%; border-bottom: 1px solid var(--card-border); }
+    .app-workspace.map-open .right-panel { height: 50%; overflow: visible; }
+
+    @media (min-width: 861px) {
+      .app-workspace { flex-direction: row; }
+      .left-panel { width: 540px; height: 100% !important; border-right: 1px solid var(--card-border); flex: none !important; }
+      .right-panel { height: 100% !important; flex: 1 !important; overflow: visible; }
+      .fab-map { display: none !important; }
+    }
+
+    .day-selector-bar {
+      padding: 10px 12px;
+      background: rgba(19, 28, 42, 0.6);
+      border-bottom: 1px solid var(--card-border);
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      flex-shrink: 0;
+    }
+    .day-selector-bar::-webkit-scrollbar { display: none; }
+
+    .day-btn {
+      flex: 0 0 auto;
+      padding: 6px 12px;
+      border-radius: 10px;
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: all 0.2s;
+    }
+    .day-btn span:first-child { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; }
+    .day-btn span:last-child { font-size: 0.8rem; }
+    .day-btn.active {
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 2px 10px rgba(56, 189, 248, 0.35);
+    }
+
+    .timeline-container {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px calc(20px + env(safe-area-inset-bottom));
+    }
+    .timeline-container::-webkit-scrollbar { width: 4px; }
+    .timeline-container::-webkit-scrollbar-thumb { background: var(--card-border); border-radius: 4px; }
+
+    .day-overview-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    .day-overview-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+    }
+    .day-heading { font-size: 1.1rem; font-weight: 800; color: #fff; }
+    .drive-badge {
+      font-size: 0.74rem;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      color: var(--accent-amber);
+      padding: 3px 8px;
+      border-radius: 6px;
+      font-weight: 700;
+    }
+
+    .spot-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 16px;
+      cursor: pointer;
+      transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+      position: relative;
+    }
+    .spot-card:hover { border-color: rgba(56, 189, 248, 0.4); }
+    .spot-card.selected {
+      background: var(--card-active);
+      border-color: var(--card-active-border);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.2);
+    }
+
+    .spot-body { padding: 14px 16px; }
+    .spot-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      margin-bottom: 4px;
+      gap: 8px;
+    }
+    .spot-title { font-size: 1.05rem; font-weight: 800; color: #fff; }
+    .spot-time { font-size: 0.74rem; color: var(--accent-cyan); font-weight: 600; white-space: nowrap; }
+
+    .spot-live-distance {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: rgba(16, 185, 129, 0.12);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+      color: var(--accent-emerald);
+      font-size: 0.74rem;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 6px;
+      margin-bottom: 8px;
+    }
+    
+    .spot-detail-block {
+      margin-top: 8px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+      line-height: 1.6;
+    }
+    .detail-section {
+      margin-bottom: 8px;
+      background: rgba(255, 255, 255, 0.02);
+      padding: 8px 10px;
+      border-radius: 8px;
+      border: 1px solid rgba(255, 255, 255, 0.04);
+    }
+    .detail-section strong {
+      color: #e2e8f0;
+      font-weight: 700;
+      display: block;
+      margin-bottom: 2px;
+    }
+
+    .route-alert {
+      display: flex;
+      align-items: flex-start;
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.8rem;
+      line-height: 1.5;
+      background-color: rgba(245, 158, 11, 0.08);
+      border: 1px solid rgba(245, 158, 11, 0.3);
+      margin-top: 10px;
+    }
+    .route-alert .alert-icon { margin-right: 8px; font-size: 1rem; }
+
+    .btn-nav-inline {
+      margin-top: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      background: linear-gradient(135deg, #374151, #1f2937);
+      border: 1px solid #4b5563;
+      color: #ffffff;
+      font-size: 0.82rem;
+      font-weight: 700;
+      padding: 9px 12px;
+      border-radius: 10px;
+      text-decoration: none;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.25);
+      transition: all 0.2s;
+    }
+    .btn-nav-inline:hover {
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-blue));
+      border-color: var(--accent-cyan);
+    }
+
+    .stay-box {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(19, 28, 42, 0.9));
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      border-radius: 14px;
+      padding: 14px;
+      margin-top: 10px;
+    }
+    .stay-header { font-size: 0.74rem; color: var(--accent-emerald); font-weight: 700; margin-bottom: 2px; }
+    .stay-name { font-size: 1rem; font-weight: 800; color: #fff; margin-bottom: 2px; }
+    .stay-desc { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 8px; }
+
+    #map { width: 100%; height: 100%; z-index: 10; }
+
+    .fab-map {
+      position: fixed;
+      bottom: calc(20px + env(safe-area-inset-bottom));
+      right: 20px;
+      background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
+      color: #fff;
+      border: none;
+      border-radius: 50px;
+      padding: 12px 20px;
+      font-weight: 800;
+      font-size: 0.9rem;
+      box-shadow: 0 4px 14px rgba(2, 132, 199, 0.5);
+      z-index: 900;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.1s;
+    }
+    .fab-map:active { transform: scale(0.95); }
+
+    .menu-overlay {
+      position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+      background: rgba(0,0,0,0.6); z-index: 1999; 
+      opacity: 0; pointer-events: none; transition: opacity 0.3s;
+    }
+    .menu-overlay.open { opacity: 1; pointer-events: auto; }
+    
+    .side-menu {
+      position: fixed; top: 0; right: -280px; width: 260px; height: 100%;
+      background: rgba(13, 21, 32, 0.98); backdrop-filter: blur(15px);
+      z-index: 2000; transition: right 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      padding: calc(40px + env(safe-area-inset-top)) 20px 20px; 
+      border-left: 1px solid var(--card-border);
+      box-shadow: -5px 0 25px rgba(0,0,0,0.5);
+    }
+    .side-menu.open { right: 0; }
+    
+    .menu-close {
+      position: absolute; top: max(16px, env(safe-area-inset-top)); right: 20px; 
+      background: none; border: none; color: var(--text-muted); 
+      font-size: 2rem; cursor: pointer; line-height: 1;
+    }
+    .menu-title {
+      font-size: 1.1rem; font-weight: 800; color: var(--accent-cyan); 
+      margin-bottom: 24px; padding-left: 8px;
+    }
+    .menu-item {
+      font-size: 1.05rem; font-weight: 700; color: #f1f5f9; 
+      padding: 16px 12px; margin-bottom: 8px;
+      border-radius: 10px; transition: all 0.2s;
+      display: flex; align-items: center; gap: 12px; cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .menu-item:hover, .menu-item.active { 
+      background: rgba(56, 189, 248, 0.1); 
+      border-color: rgba(56, 189, 248, 0.3);
+      color: var(--accent-cyan); 
+    }
+
+    .overlay-view {
+      display: none;
+      position: absolute;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: var(--bg-dark);
+      z-index: 1100;
+      overflow-y: auto;
+      padding: 20px 20px calc(40px + env(safe-area-inset-bottom));
+    }
+    .overlay-view.active { display: block; }
+    .overlay-header {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--card-border);
+    }
+    .hotel-box, .guide-box, .flight-box {
+      background: var(--card-bg); border: 1px solid var(--card-border);
+      border-radius: 12px; padding: 14px; margin-bottom: 12px;
+    }
+    .guide-box { border-left: 4px solid var(--accent-emerald); }
+    
+    .flight-box { border-left: 4px solid var(--accent-blue); display: flex; flex-direction: column; gap: 12px;}
+    .flight-header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 8px;}
+    .flight-date { font-size: 1.1rem; font-weight: 800; color: #fff; }
+    .flight-route-title { font-size: 0.9rem; color: var(--accent-cyan); font-weight: 700;}
+    .flight-segment { display: flex; position: relative; padding-left: 20px; }
+    .flight-segment::before { content: ''; position: absolute; left: 6px; top: 6px; bottom: -18px; width: 2px; background: var(--card-border); }
+    .flight-segment:last-child::before { display: none; }
+    .flight-dot { position: absolute; left: 0; top: 6px; width: 14px; height: 14px; border-radius: 50%; background: var(--bg-dark); border: 2px solid var(--accent-blue); z-index: 2;}
+    .flight-time-col { width: 50px; flex-shrink: 0; font-size: 0.9rem; font-weight: 700; color: #fff; padding-top: 2px;}
+    .flight-info-col { flex: 1; padding-bottom: 16px;}
+    .flight-airport { font-size: 0.95rem; font-weight: 700; color: #e2e8f0; margin-bottom: 2px;}
+    .flight-detail { font-size: 0.8rem; color: var(--text-muted); display: flex; align-items: center; gap: 6px;}
+    .flight-airline { font-size: 0.8rem; font-weight: 600; color: #94a3b8; }
+    .flight-transfer { background: rgba(56, 189, 248, 0.1); border: 1px dashed rgba(56, 189, 248, 0.3); border-radius: 6px; padding: 6px 10px; margin: 8px 0 16px 20px; font-size: 0.8rem; color: var(--accent-cyan);}
+    .flight-transfer strong { color: #fff; }
+    .flight-baggage { color: var(--accent-emerald); font-weight: 700; display: flex; align-items: center; gap: 4px; margin-top: 4px;}
+    
+    .flight-note-wrap { margin-bottom: 16px; background: rgba(56, 189, 248, 0.05); border: 1px solid rgba(56, 189, 248, 0.2); border-radius: 12px; padding: 14px; }
+    .flight-note-wrap h4 { color: var(--accent-cyan); font-size: 0.95rem; margin-bottom: 6px; }
+    .flight-note-wrap ul { padding-left: 20px; color: var(--text-muted); font-size: 0.84rem; line-height: 1.5; margin: 0; }
+    .flight-note-wrap li { margin-bottom: 6px; }
+
+    .custom-marker {
+      background: #0284c7;
+      color: #fff;
+      border: 2px solid #ffffff;
+      border-radius: 50%;
+      width: 26px;
+      height: 26px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 11px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.5);
+    }
+    .custom-marker.hotel-marker { background: #10b981; }
+
+  </style>
+</head>
+<body>
+
+  <header>
+    <div>
+      <div class="brand-title">Iceland</div>
+      <div class="brand-sub" id="twClock">🇹🇼 台灣時間載入中...</div>
+    </div>
+    <div class="header-actions">
+      <button class="btn-gps-toggle" id="btnGpsToggle" onclick="toggleGpsTracking()">📡 定位</button>
+      <button class="hamburger-btn" onclick="toggleMenu()">☰</button>
+    </div>
+  </header>
+
+  <div class="app-workspace">
+    <div class="left-panel">
+      <div class="day-selector-bar" id="daySelectorBar"></div>
+      <div class="timeline-container" id="timelineContainer"></div>
+    </div>
+    <div class="right-panel">
+      <div id="map"></div>
+    </div>
+
+    <!-- 浮動展開地圖按鈕 -->
+    <button class="fab-map" id="fabMap" onclick="toggleMap()">🗺️ 展開地圖</button>
+
+    <!-- Overlays -->
+    <div id="viewHotels" class="overlay-view">
+      <div class="overlay-header">
+        <h3 style="font-size: 1.15rem; font-weight:700;">🏨 8 大確認入住基地總覽</h3>
+      </div>
+      <div id="hotelsContent"></div>
+    </div>
+    
+    <div id="viewFlights" class="overlay-view">
+      <div class="overlay-header">
+        <h3 style="font-size: 1.15rem; font-weight:700;">✈️ 航班與轉機通關指南</h3>
+      </div>
+      
+      <div class="flight-note-wrap">
+        <h4>🛡️ 行李直掛與轉機通關</h4>
+        <ul>
+          <li><strong>行李免提領：</strong> 去回程皆已確認為「行李直掛」，於杜拜與奧斯陸轉機時皆無須提領行李重新託運，下機後請直接依循「Transfer / 轉機」指示前往下一個登機門。</li>
+          <li><strong>申根區入境查驗：</strong> 去程抵達奧斯陸 (OSL) 時，將正式進入申根區，需在此辦理護照查驗入境，後續飛往冰島屬國內線；回程於奧斯陸出境時亦同。</li>
+        </ul>
+      </div>
+
+      <div class="flight-note-wrap">
+        <h4>🚗 凌晨機場退稅與還車銜接</h4>
+        <ul>
+          <li><strong>市區開車出發：</strong> 回程當天（9/17）請在凌晨 02:40 前離開首都民宿，自行開車前往機場（約 45 分鐘）。</li>
+          <li><strong>凌晨還車：</strong> 預計 03:30 抵達 <strong>Blue Car Rental</strong> 還車。請確保還車前在附近加油站加滿油，將車停妥後鑰匙投入深夜自助還車箱，即可直接步行 3 分鐘前往航廈。</li>
+          <li><strong>電子退稅：</strong> KEF 機場採用電子退稅機，凌晨時段人潮較少，刷完退稅條碼、託運行李後即可輕鬆入關。</li>
+        </ul>
+      </div>
+
+      <div class="flight-note-wrap">
+        <h4>🌙 杜拜隔夜中轉 (DXB T3)</h4>
+        <ul>
+          <li>回程於杜拜機場等待高達 4 小時 20 分（凌晨時段），建議隨身攜帶頸枕與空水壺。T3 航廈提供絕佳免稅店與躺椅區，亦可考慮付費使用機場貴賓室稍作休息。</li>
+        </ul>
+      </div>
+      
+      <!-- 去程航班 -->
+      <div class="flight-box">
+        <div class="flight-header">
+          <span class="flight-date">去程 ｜ 9月2日 週三</span>
+          <span class="flight-route-title">台北 (TPE) - 雷克雅維克 (KEF)</span>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">00:30</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">TPE 臺灣桃園國際機場 T2</div>
+            <div class="flight-detail">
+               <span class="flight-airline">阿聯酋航空 EK387</span> ｜ 空中巴士 A350-900 ｜ 8小時45分
+            </div>
+          </div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">05:15</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">DXB 杜拜國際機場 T3</div>
+          </div>
+        </div>
+        
+        <div class="flight-transfer">
+            於杜拜轉機 <strong>2 小時 15 分</strong>
+            <div class="flight-baggage">🛡️ 行李直掛目的地，免領取</div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">07:30</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">DXB 杜拜國際機場 T3</div>
+            <div class="flight-detail">
+               <span class="flight-airline">阿聯酋航空 EK159</span> ｜ 空中巴士 A350-900 ｜ 7小時5分
+            </div>
+          </div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">12:35</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">OSL 奧斯陸加勒穆恩機場</div>
+          </div>
+        </div>
+        
+        <div class="flight-transfer">
+            於奧斯陸轉機 <strong>3 小時 55 分</strong>
+            <div class="flight-baggage">🛡️ 行李直掛目的地，免領取</div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">16:30</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">OSL 奧斯陸加勒穆恩機場</div>
+            <div class="flight-detail">
+               <span class="flight-airline">冰島航空 FI323</span> ｜ 波音 737 MAX 8 ｜ 2小時50分
+            </div>
+          </div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot" style="background:var(--accent-emerald); border-color:var(--accent-emerald);"></div>
+          <div class="flight-time-col" style="color:var(--accent-emerald);">17:20</div>
+          <div class="flight-info-col">
+            <div class="flight-airport" style="color:var(--accent-emerald);">KEF 凱夫拉維克國際機場</div>
+            <div class="flight-detail">🎉 抵達冰島！領完行李準備前往車行取車！</div>
+          </div>
+        </div>
+      </div>
+      
+      <!-- 回程航班 -->
+      <div class="flight-box">
+        <div class="flight-header">
+          <span class="flight-date">回程 ｜ 9月17日 週四</span>
+          <span class="flight-route-title">雷克雅維克 (KEF) - 台北 (TPE)</span>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">07:30</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">KEF 凱夫拉維克國際機場</div>
+            <div class="flight-detail">
+               <span class="flight-airline">冰島航空 FI318</span> ｜ 空中巴士 A321neo ｜ 2小時45分
+            </div>
+          </div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">12:15</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">OSL 奧斯陸加勒穆恩機場</div>
+          </div>
+        </div>
+        
+        <div class="flight-transfer">
+            於奧斯陸轉機 <strong>2 小時 20 分</strong>
+            <div class="flight-baggage">🛡️ 行李直掛目的地，免領取</div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">14:35</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">OSL 奧斯陸加勒穆恩機場</div>
+            <div class="flight-detail">
+               <span class="flight-airline">阿聯酋航空 EK160</span> ｜ 空中巴士 A350-900 ｜ 6小時50分
+            </div>
+          </div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">23:25</div>
+          <div class="flight-info-col">
+            <div class="flight-airport">DXB 杜拜國際機場 T3</div>
+          </div>
+        </div>
+        
+        <div class="flight-transfer">
+            於杜拜轉機 <strong>4 小時 20 分 (隔夜中轉)</strong>
+            <div class="flight-baggage">🛡️ 行李直掛目的地，免領取</div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot"></div>
+          <div class="flight-time-col">03:45<br><span style="font-size:0.7rem; color:var(--text-muted);">(9/18)</span></div>
+          <div class="flight-info-col">
+            <div class="flight-airport">DXB 杜拜國際機場 T3</div>
+            <div class="flight-detail">
+               <span class="flight-airline">阿聯酋航空 EK366</span> ｜ 空中巴士 A380-800 ｜ 8小時30分
+            </div>
+          </div>
+        </div>
+        
+        <div class="flight-segment">
+          <div class="flight-dot" style="background:var(--accent-emerald); border-color:var(--accent-emerald);"></div>
+          <div class="flight-time-col" style="color:var(--accent-emerald);">16:15<br><span style="font-size:0.7rem; color:var(--accent-emerald);">(9/18)</span></div>
+          <div class="flight-info-col">
+            <div class="flight-airport" style="color:var(--accent-emerald);">TPE 臺灣桃園國際機場 T2</div>
+            <div class="flight-detail">🏠 抵達台灣，歡迎回家！</div>
+          </div>
+        </div>
+      </div>
+      
+    </div>
+
+    <!-- 守則與租車緊急指南 -->
+    <div id="viewGuide" class="overlay-view">
+      <div class="overlay-header">
+        <h3 style="font-size: 1.15rem; font-weight:700;">🚨 租車小抄與安全指南</h3>
+      </div>
+      
+      <!-- Kia Sportage AWD 車況須知 -->
+      <div class="flight-note-wrap" style="background: rgba(220, 38, 38, 0.1); border-color: rgba(220, 38, 38, 0.3);">
+        <h4 style="color: #ef4444; font-size:1rem; margin-bottom: 8px;">⚠️ Kia Sportage (AWD) 自駕須知</h4>
+        <ul style="color: #cbd5e1; list-style-type: disc;">
+           <li style="margin-bottom:6px;"><strong style="color:#f8fafc;">絕對禁止涉水與 F-Road：</strong>雖具備 AWD 資格，但絕對禁止過溪（引擎進水保險 100% 不賠）。彩色火山請停北端外側停車場步行進入。</li>
+           <li style="margin-bottom:6px;"><strong style="color:#f8fafc;">碎石路減速慢行：</strong>行經 711 號 (犀牛石) 或 939 號 (東部捷徑) 時，務必降速至 30km/h 以下防爆胎與底盤刮傷。</li>
+           <li style="margin-bottom:6px;"><strong style="color:#f8fafc;">防風開車門：</strong>停車請逆風停放，開門時雙手緊抓車門，車門被強風吹折全險不賠。</li>
+        </ul>
+      </div>
+
+      <!-- GTI 爭議通報小抄 -->
+      <div class="flight-note-wrap">
+        <h4 style="color: var(--accent-cyan);">📞 Guide to Iceland 爭議通報</h4>
+        <p style="font-size:0.85rem; color:var(--text-main); margin-bottom:12px;">訂單編號：<strong style="color:#fff;">C-149650</strong><br>客服專線：<a href="tel:+3545195900" style="color:var(--accent-cyan); font-weight:bold;">+354 519 5900</a> (24hr 中/英文)</p>
+
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.85rem; color:#e2e8f0;">1. 遇到沒車或被強迫降級成 2WD：</strong>
+          <div style="background:rgba(255,255,255,0.05); padding:8px; border-left:3px solid var(--accent-blue); margin-top:4px; font-family:monospace; font-size:0.8rem; color:var(--accent-cyan); line-height:1.4;">"I booked a 4WD SUV. I cannot accept a 2WD car. If no 4WD is available, I will contact Guide to Iceland now."</div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.85rem; color:#e2e8f0;">2. 櫃檯強迫推銷多餘保險：</strong>
+          <div style="background:rgba(255,255,255,0.05); padding:8px; border-left:3px solid var(--accent-blue); margin-top:4px; font-family:monospace; font-size:0.8rem; color:var(--accent-cyan); line-height:1.4;">"I have fully paid for Platinum Insurance through Guide to Iceland. I do not need extra coverage."</div>
+        </div>
+        <div style="margin-bottom:12px;">
+          <strong style="font-size:0.85rem; color:#e2e8f0;">3. 合約出現不明收費項目：</strong>
+          <div style="background:rgba(255,255,255,0.05); padding:8px; border-left:3px solid var(--accent-blue); margin-top:4px; font-family:monospace; font-size:0.8rem; color:var(--accent-cyan); line-height:1.4;">"Could you explain this charge? Is this just a hold for the deposit/mileage tax, or an actual charge?"</div>
+        </div>
+      </div>
+
+      <div class="guide-box"><h4 style="color:var(--accent-emerald); margin-bottom:4px;">🚨 緊急求助電話：112</h4><p style="font-size:0.82rem; color:var(--text-muted);">冰島全國通用緊急救援電話，遇極端氣候、車輛受困或事故直接撥打。</p></div>
+      <div class="guide-box"><h4 style="color:var(--accent-emerald); margin-bottom:4px;">🌐 必查即時路況與天氣</h4><p style="font-size:0.82rem; color:var(--text-muted);">• 即時路況網：<strong>road.is</strong><br>• 氣象與極光網：<strong>vedur.is</strong><br>• 安全旅行登錄：<strong>safetravel.is</strong></p></div>
+      <div class="guide-box"><h4 style="color:var(--accent-emerald); margin-bottom:4px;">🅿️ 停車繳費 App：Parka</h4><p style="font-size:0.82rem; color:var(--text-muted);">景區皆使用車牌攝影機自動辨識，離場前請以 Parka App 完成付費。</p></div>
+    </div>
+  </div>
+
+  <!-- 側邊漢堡選單 -->
+  <div class="menu-overlay" id="menuOverlay" onclick="toggleMenu()"></div>
+  <div class="side-menu" id="sideMenu">
+    <button class="menu-close" onclick="toggleMenu()">×</button>
+    <div class="menu-title">MENU</div>
+    <div class="menu-item active" id="menu-itinerary" onclick="switchGlobalTab('itinerary')">🗺️ 每日行程</div>
+    <div class="menu-item" id="menu-hotels" onclick="switchGlobalTab('hotels')">🏨 住宿總覽</div>
+    <div class="menu-item" id="menu-flights" onclick="switchGlobalTab('flights')">✈️ 航班指南</div>
+    <div class="menu-item" id="menu-guide" onclick="switchGlobalTab('guide')">⚠️ 租車與守則</div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    const tripData = [
+      {
+        day: 1, date: "9/2 (三)", title: "抵達冰島 ➔ 機場取車 ➔ 首都補給", drive: "約 45 分鐘",
+        hotel: "Reykjavík Central Guesthouse", hotelDesc: "首晚入住首都，生活機能方便，充分休息調時差。", hotelLat: 64.1444, hotelLng: -21.9287, hotelUrl: "https://maps.app.goo.gl/8nSAnppWNo46s4iRA",
+        spots: [
+          { seq: "1", name: "抵達 KEF 國際機場", time: "17:20", lat: 63.9850, lng: -22.6056,
+            history: "凱夫拉維克國際機場前身為二戰期間美軍於 1942 年修建的軍用航空基地，冷戰時期更是北大西洋公約組織監控潛艇活動的前哨站。2006 年美軍撤離後轉型為民航門戶。",
+            geo: "座落於雷克雅內斯半島廣袤荒涼的第三紀玄武岩熔岩平原之上。地表完全由多孔隙黑色火山岩覆蓋，長年受強烈海風吹拂，呈現極其原始、宛如外星球般的荒原景致。",
+            guide: "領完直掛行李後，入境大廳設有免稅店可先採買部分酒類。步出大門前務必穿上防風外套，秋季冰島強風猛烈，步行約 3-5 分鐘即可抵達 Blue Car Rental，或搭乘機場免費接駁車前往。", query: "Keflavík International Airport" },
+          { seq: "2", name: "Blue Car Rental 取車", time: "18:00 - 19:00", lat: 63.9829, lng: -22.6105,
+            history: "冰島評價極高的一線在地車行，以車況新、保險透明與取還車極度快速聞名，距離機場航廈僅需步行 3 分鐘。",
+            geo: "位於機場航廈旁的步行距離內，周邊多為租車公司與停車場，是自駕旅客準備踏入冰島荒野的第一個起點。",
+            guide: "強烈建議出發前完成線上 Check-in，現場可直接拿鑰匙免排隊。檢查車身與玻璃是否有跳石裂痕並錄影存證，開車門時務必雙手握緊防強風。", query: "Blue Car Rental Keflavik Airport" },
+          { seq: "3", name: "Costco Wholesale Iceland", time: "20:00 - 21:00", lat: 64.0883, lng: -21.9426,
+            history: "於 2017 年正式在冰島大雷克雅維克區設立首間旗艦分店，開幕初期引發全國轟動，大幅平抑了冰島當地的日用物價，成為當地現代商業發展的重要里程碑。",
+            geo: "位於加爾扎拜爾（Garðabær）商貿物流區，處於 41 號雙向快速公路自機場延伸至首都的必經之路上，周邊皆為平坦開闊的現代化商業物流倉儲用地。",
+            guide: "台灣 Costco 會員卡可直接在冰島掃描結帳。營業至 21:00，建議抵達首晚在此一次採買未來多日所需的瓶裝水、耐放麵包、雞蛋、真空肉品與長途駕駛必備的零食。", query: "Costco Wholesale Iceland" }
+        ]
+      },
+      {
+        day: 2, date: "9/3 (四)", title: "金圈五大奇觀連線 ➔ 自流井", drive: "約 2.5 小時",
+        hotel: "Heiöarstekkur 8Ó (Selfoss)", hotelDesc: "位於南部自流井鎮周邊，交通便利，方便隔日早出發往南岸。", hotelLat: 63.9335, hotelLng: -20.9971, hotelUrl: "https://maps.app.goo.gl/oQ5LkJo3M5sLSAYA8",
+        spots: [
+          { seq: "1", name: "辛格韋德利國家公園", time: "08:30 - 10:30", lat: 64.2559, lng: -21.1295,
+            history: "公元 930 年維京定居者在此創立了世界上最早的露天民主議會（Alþingi），各部落首領每年夏季齊聚在法律石宣讀法條與解決紛爭。冰島更於 1944 年在此正式宣告脫離丹麥獨立。",
+            geo: "位處大西洋中洋脊，是北美板塊與歐亞板塊相互張裂形成的巨大地塹裂谷。地殼兩側正以每年約 2 公分速度向外拉伸，造成園區內縱橫交錯的深邃裂縫與清澈湧泉。",
+            guide: "建議停放 P1 停車場並使用手機 Parka App 付費。沿阿曼納大裂谷木棧道漫步至法律石與瀑布，全程往返約 1.5 小時。山谷風大氣溫低，建議穿著防風防潑水外套。", query: "Thingvellir National Park" },
+          { seq: "2", name: "藍色秘境瀑布 (Brúarfoss)", time: "11:00 - 12:30", lat: 64.2642, lng: -20.5157,
+            history: "得名於「橋瀑布」。相傳 16 世紀初當地原有一座天然拱形石橋跨越瀑布，在 1602 年大饑荒時期，主教僕從為阻止難民過橋乞討而將其炸毀，留下傳奇典故。",
+            geo: "冰川融水流經此處時，無數條細小清澈的湧泉自樺樹灌木中滲出，匯聚落入河床正中央深達數公尺的狹窄 U 型火山岩裂溝，呈現極度濃郁的 Tiffany 藍牛奶色澤。",
+            guide: "目前已修建直達的收費專用停車場，下車後僅需平緩步行 5–10 分鐘即可抵達跨越瀑布的觀景木橋。橋上水氣清新微涼，拍照請握好手機以防掉入深溝。", query: "Bruarfoss Waterfall" },
+          { seq: "3", name: "蓋錫爾與斯特羅柯間歇泉", time: "13:00 - 14:15", lat: 64.3104, lng: -20.3024,
+            history: "Geysir 是全球間歇泉（Geyser）的英文字源鼻祖，最早記錄於 1294 年地震後活躍，目前由旁邊活躍的 Strokkur 擔綱主要噴發。",
+            geo: "地底岩漿加熱深層地下水使其達到過熱沸騰狀態，水蒸氣在密閉通道積蓄巨大壓力後每隔 5–8 分鐘噴發一次，將巨量沸水以超音速向上猛烈噴向 20 至 30 公尺高空。",
+            guide: "噴發前泉口水面會劇烈向下凹陷隨後鼓起巨大的藍綠色高溫水泡。請務必站在上風處觀賞，嚴禁跨越安全警戒繩，防高溫沸水與硫磺蒸汽燙傷。", query: "Strokkur" },
+          { seq: "4", name: "古佛斯黃金瀑布", time: "14:30 - 16:00", lat: 64.3271, lng: -20.1199,
+            history: "20 世紀初曾有外國財團試圖收購興建水力發電大壩，農家女子 Sigríður 奔走抗爭甚至揚言投河自盡，最終成功促成冰島建立第一座自然保護區。",
+            geo: "冰川融水在此分為兩層斷崖直墜入 32 公尺深的狹窄玄武岩峽谷中。崩騰的水流在深谷內碰撞激盪，產生終年不散的巨量水霧，在陽光下常現彩虹。",
+            guide: "下層步道極近水幕，水氣極大猶如暴雨，前往下層時務必全程穿著防水雨衣褲。若遇強陣風或路面結冰，請遵從現場封閉指示，在上層觀景台遠眺。", query: "Gullfoss Falls" },
+          { seq: "5", name: "火口湖 (Kerið)", time: "16:45 - 17:45", lat: 64.0412, lng: -20.8851,
+            history: "屬於南部火山群中保存最完美的遺跡之一，形成於約 3000 年前。冰島傳奇歌后碧玉（Björk）曾在此湖中央搭建漂浮木筏舞台舉辦露天演唱會。",
+            geo: "屬於岩漿房噴發枯竭後自身重力塌陷形成的破火山口。邊緣覆蓋著富含三價鐵氧化物的鮮紅色火山渣，底部積蓄著深達 14 公尺、與地下水位連通的翡翠綠湖水。",
+            guide: "此處為私人土地，需購買門票入場（約 600 ISK）。推薦先沿火山口頂部稜線步道環繞一圈俯瞰高對比色彩，隨後沿木階梯下切至湖畔感受空靈幽靜氛圍。", query: "Kerid Crater" }
+        ]
+      },
+      {
+        day: 3, date: "9/4 (五)", title: "南岸雙瀑布 ➔ 黑沙灘海景", drive: "約 2.5 小時",
+        hotel: "Little Hemlulundur", hotelDesc: "連住 2 晚！位於南岸優美草原小木屋。", hotelLat: 63.5180, hotelLng: -18.7320, hotelUrl: "https://maps.app.goo.gl/QGen7y45ZHrR92X59",
+        spots: [
+          { seq: "1", name: "塞里雅蘭瀑布 & Gljúfrabúi", time: "08:30 - 10:00", lat: 63.6156, lng: -19.9886,
+            history: "古時此處為冰島南部的海岸線懸崖，隨著冰川消退與陸地抬升，原先的海蝕崖演變為今日壯麗的內陸高崖瀑布群。",
+            geo: "塞里雅蘭瀑布落差 60 公尺，後方因海浪侵蝕形成巨大凹洞；隔壁 500 公尺處的 Gljúfrabúi 則完全隱身於狹窄的垂直岩縫內。",
+            guide: "走入水簾洞後方步道地滑且水氣極重；探訪 Gljúfrabúi 需踩著溪石涉水進入洞穴，務必穿著高筒防水登山鞋並收納好電子產品以免進水。", query: "Seljalandsfoss" },
+          { seq: "2", name: "斯科加爾瀑布 (Skógafoss)", time: "10:45 - 12:00", lat: 63.5320, lng: -19.5113,
+            history: "民間傳說第一位在此定居的維克維京海盜 Þrasi 曾將一箱沈重的黃金寶藏埋藏在瀑布後方深潭中，至今仍吸引尋寶傳說。",
+            geo: "寬達 25 公尺、落差 60 公尺，為冰島水量最對稱壯觀的矩形瀑布之一，因水霧極為細密，晴天時極易折射出完整的雙彩虹。",
+            guide: "瀑布底部平坦可直達水幕前；右側建有約 370 階鋼製階梯，登頂可俯瞰斯科加河源頭與遠方南部平原，樓梯較陡請衡量體力。", query: "Skógafoss" },
+          { seq: "3", name: "飛機殘骸 (Sólheimasandur)", time: "12:30 - 14:30", lat: 63.4591, lng: -19.3646,
+            history: "1973 年美國海軍一架 DC-3 運輸機因結冰迫降於此黑沙荒原，所幸機組全員生還，殘存機身遺留至今成為著名末日地標與 MV 取景地。",
+            geo: "座落在由卡特拉火山歷次冰川潰決洪水（Jökulhlaup）沖刷堆積出的廣袤黑沙平原上，四周空曠死寂，毫無植被遮蔽。",
+            guide: "嚴禁自行駕車駛入沙灘！推薦在停車場搭乘付費接駁穿梭巴士（Shuttle Bus），單趟僅需 10 分鐘，省下在強風中長達 45 分鐘的枯燥徒步。", query: "Solheimasandur Plane Wreck" },
+          { seq: "4", name: "Dyrhólaey Beach & 海蝕門", time: "15:00 - 16:15", lat: 63.4022, lng: -19.1303,
+            history: "Dyrhólaey 意為「門洞島」，古時為航海水手重要的避風導航地標，頂端建有 1927 年啟用的方形古老燈塔。",
+            geo: "高約 120 公尺的火山海蝕岬角，千百年受狂暴大西洋巨浪撞擊侵蝕，形成船隻可穿行的巨大天然海蝕拱門，夏季懸崖上常有海鸚築巢。",
+            guide: "沿著鋪裝道路開車直達海岬頂端燈塔停車場，視野極為開闊，可 360 度俯瞰兩側綿延至地平線的無盡黑沙海岸。崖邊陣風極大，請勿靠近邊緣。", query: "Dyrhólaey" },
+          { seq: "5", name: "黑沙灘 (Reynisfjara)", time: "16:30 - 18:00", lat: 63.4057, lng: -19.0716,
+            history: "被評為世界最美非熱帶海灘之一，傳說外海高聳的黑色石柱是由兩隻巨怪企圖將三桅帆船拖上海岸遭晨光石化而成。",
+            geo: "玄武岩熔岩遇海水急速冷卻收縮形成的巨大柱狀節理懸崖（Gardar），沙灘顆粒純黑細緻，為玄武岩風化沉積物，呈現極端末日感。",
+            guide: "⚠️ 極度危險警告：嚴禁背對大海拍照！此處奪命狂浪（Sneaker Waves）毫無徵兆且回捲力極強，請嚴格遵守黃/紅警示燈號，保持 30 公尺安全距離。", query: "Reynisfjara Beach" }
+        ]
+      },
+      {
+        day: 4, date: "9/5 (六)", title: "維克地標 ➔ 羽毛河大峽谷慢遊", drive: "約 1.5 小時",
+        hotel: "Little Hemlulundur", hotelDesc: "連住免收行李，下午回小木屋悠閒放鬆享受自煮料理。", hotelLat: 63.5180, hotelLng: -18.7320, hotelUrl: "https://maps.app.goo.gl/QGen7y45ZHrR92X59",
+        spots: [
+          { seq: "1", name: "維克紅頂教堂", time: "09:00 - 10:00", lat: 63.4206, lng: -19.0067,
+            history: "建於 1934 年，因地勢居高臨下，在科學家預測後方卡特拉火山可能噴發引發海嘯時，此教堂被指定為全鎮居民唯一的緊急避難集結點。",
+            geo: "矗立於維克小鎮北側山丘高處，周圍夏季盛開紫藍色魯冰花，可俯瞰維克鎮紅色屋頂與外海黑色海蝕柱。",
+            guide: "教堂前設有觀景平台，從小鎮沿坡道開車 2 分鐘即可抵達，是眺望南部海灣的最佳全景拍攝點。停車位有限請依序停放。", query: "Vik i Myrdal Church" },
+          { seq: "2", name: "Reynisdrangar 海蝕柱", time: "10:15 - 11:00", lat: 63.3980, lng: -19.0320,
+            history: "冰島民間傳奇神話的核心焦點，高達 66 公尺的玄武岩海蝕柱在狂風怒濤中矗立千年，見證了無數大西洋風暴。",
+            geo: "原為雷尼斯山延伸入海的火山山脊，長期遭受北大西洋暴烈海浪掏空兩側，最終崩塌殘留下來的堅硬海蝕海柱群。",
+            guide: "可於維克鎮東側沙灘遠眺，此角度能完整看見海蝕柱在浪濤拍打下的鋒利鋸齒狀輪廓。同樣需注意此處海浪極速上漲。", query: "Reynisdrangar Cliffs" },
+          { seq: "3", name: "羽毛河峽谷 (Fjaðrárgljúfur)", time: "11:30 - 14:00", lat: 63.7713, lng: -18.1718,
+            history: "小賈斯汀（Justin Bieber）在此拍攝 MV《I'll Show You》後全球爆紅，曾因遊客過度踩踏苔蘚導致脆弱生態受損而暫時封閉保育修復。",
+            geo: "深達 100 公尺、長約 2 公里，由末次冰期消退時的冰川融水切割軟質凝灰岩與硬質熔岩地層形成，兩側長滿厚實翠綠的冰島苔蘚。",
+            guide: "設有修繕完善的木棧道與三座懸空觀景平台，往返步行約 1.5–2 小時。嚴禁跨越繩索踐踏苔蘚，冰島苔蘚生長極度緩慢，一旦受損數十年難以復原。", query: "Fjadrargljufur Canyon" }
+        ]
+      },
+      {
+        day: 5, date: "9/6 (日)", title: "隱世峽谷 ➔ 冰河湖群 ➔ 鑽石黑沙灘", drive: "約 2.5 小時",
+        hotel: "Skyrhúsið Guesthouse", hotelDesc: "位於冰河湖畔極近處，為隔天一早的冰川健行省去拉車時間。", hotelLat: 64.1487, hotelLng: -16.0354, hotelUrl: "https://maps.app.goo.gl/8zCWZ1nG2PdoH21j6",
+        spots: [
+          { seq: "1", name: "Múlagljúfur Canyon 隱世峽谷", time: "09:00 - 12:00", lat: 63.9886, lng: -16.3956,
+            history: "長期隱匿於南部荒野的非官方秘境，近年被國際健行愛好者發掘，並評為冰島最具「阿凡達潘朵拉星球」既視感的魔幻大峽谷。",
+            geo: "隱身於瓦特納冰川邊緣，兩側垂直千仞的綠色峭壁夾峙，Hangandifoss 與 Múlafoss 兩座瀑布自百米高空飄逸垂落，雲霧繚繞。",
+            guide: "聯外道路為坑窪碎石路需 4WD 車輛行駛。健行來回約 2.5–3 小時（單程 3 公里，爬升 250 公尺），懸崖邊緣全無圍欄，請務必結伴同行並注意步伐。", query: "Mulagljufur Canyon" },
+          { seq: "2", name: "Fjallsárlón 小冰河湖", time: "13:00 - 14:00", lat: 64.0156, lng: -16.3686,
+            history: "相較於傑古沙龍冰河湖的商業熱鬧，這裡保留了未經喧囂的純樸寧靜，是欣賞冰舌入湖的絕佳避世秘境。",
+            geo: "由瓦特納冰原南端的 Fjallsjökull 冰川舌退縮融化而成，後方可清晰看見冰川從冰島最高峰厄賴法耶庫德爾火山傾瀉而下的磅礡全貌。",
+            guide: "遊客稀少，步道平緩好走，設有小型服務木屋與洗手間，是近距離靜態觀察藍色冰山裂解與傾聽冰塊碰撞聲的絕佳場所。", query: "Fjallsárlón" },
+          { seq: "3", name: "傑古沙龍冰河湖", time: "14:30 - 16:00", lat: 64.0784, lng: -16.2306,
+            history: "電影《星際效應》、《007 誰與爭鋒》、《古墓奇兵》均在此取景，形成於 1934 年，隨著全球暖化加劇，湖面面積已不斷加速擴大。",
+            geo: "冰島最深湖泊（深達 248 公尺），瓦特納冰川前端巨大的萬年藍冰在此崩解落入湖中，經數年漂浮緩慢融化流向大西洋出海口。",
+            guide: "湖岸邊常能看見野生海豹在浮冰上曬太陽玩耍。服務中心提供熱騰騰的龍蝦濃湯與炸魚薯條餐車，可自費搭乘水陸兩棲船近距離觀冰。", query: "Jökulsárlón" },
+          { seq: "4", name: "鑽石冰沙灘", time: "16:00 - 17:30", lat: 64.0443, lng: -16.1777,
+            history: "冰河湖與大西洋交匯處的自然奇蹟，被大自然打磨拋光的千年古冰在此完成最終的生命輪迴，是冰島最受歡迎的攝影聖地。",
+            geo: "從冰河湖漂出狹窄水道進入大海的冰塊，經北大西洋洶湧波浪長年沖刷打磨後，被潮水重新推回黑色的玄武岩沙灘上，晶瑩剔透。",
+            guide: "沙灘兩側（出海口東岸與西岸）皆可參觀。切勿攀爬或坐在浮動的大冰塊上拍照，以免被突如其來的強大浪潮捲入冰冷海水中。", query: "Diamond Beach Iceland" }
+        ]
+      },
+      {
+        day: 6, date: "9/7 (一)", title: "【重頭戲】Skaftafell 冰川健行 ➔ 蝙蝠山", drive: "約 3.5 小時",
+        hotel: "Stóra Sandfell Rooms", hotelDesc: "東部峽灣森林農場小木屋。", hotelLat: 65.1098, hotelLng: -14.4987, hotelUrl: "https://maps.app.goo.gl/vEPuGYMC4SjJ3uy16",
+        spots: [
+          { seq: "1", name: "Skaftafell 冰川健行", time: "08:30 - 12:30", lat: 64.0163, lng: -16.9663,
+            history: "歐洲最大冰川瓦特納冰原（Vatnajökull）的南緣分支，電影《星際效應》中曼恩博士所在的冰封星球即在此取景拍攝。",
+            geo: "重力擠壓數百年形成的深藍色緻密冰體，表面分佈著深邃的冰裂隙（Crevasse）、垂直冰壺穴（Moulins）與灰黑火山灰紋理，地形每日都在改變。",
+            guide: "需提前報名，嚮導會提供冰爪、安全吊帶、安全帽與冰斧。請穿著硬底高筒登山鞋、防風防水長褲與保暖層，冰面反光強烈務必戴太陽眼鏡。", query: "Skaftafell" },
+          { seq: "2", name: "Svartifoss 黑瀑布", time: "12:45 - 14:00", lat: 64.0275, lng: -16.9753,
+            history: "冰島建築靈感之泉！冰島國家建築師 Guðjón Samúelsson 正是觀摩其玄武岩結構，設計了首都哈爾格林姆大教堂與冰島國家劇院。",
+            geo: "熔岩在極其緩慢的冷卻過程中產生張力，破裂收縮成完美對稱的六角形幾何玄武岩柱，如同一架巨大的黑色管風琴垂懸於懸崖邊。",
+            guide: "從國家公園遊客中心出發，步道維護良好，往返健行約 1.5 小時（單程約 1.5 公里，緩坡上升 140 公尺），沿途可俯瞰冰川砂原。", query: "Svartifoss" },
+          { seq: "3", name: "Pakkhús Restaurant", time: "15:00 - 16:30", lat: 64.2505, lng: -15.2045,
+            history: "位於赫本鎮港口旁的百年老倉庫改建而成，以木造原始結構保留了航海時代的氣息，是冰島東南部最負盛名的指標性頂級海鮮餐廳。",
+            geo: "赫本（Höfn）得益於北大西洋純淨冷冽的洋流與冰川交匯海水，孕育出極致鮮甜的海洋生態，成為冰島小龍蝦（Langoustine）最大的捕撈與集散中心。",
+            guide: "招牌必點蒜香奶油煎小龍蝦（Langoustine tails）配現烤歐式麵包與濃郁小龍蝦濃湯。餐廳不接受訂位，抵達赫本後建議提早前往候位。", query: "Pakkhús Restaurant" },
+          { seq: "4", name: "Vestrahorn 蝙蝠山", time: "17:00 - 18:30", lat: 64.2440, lng: -14.9961,
+            history: "冰島早期定居者歷史中具有重要地位，海灘後方更保留著一座為電影拍攝搭建、高度還原維京時代建築工法的維京古村落（Viking Village）。",
+            geo: "高 454 公尺的富鎂鐵質深成岩山體，因陡峭險峻的外觀宛如展翅蝙蝠。山腳下為黑色沙丘植被與退潮時形成的巨大潟湖淺灘。",
+            guide: "進入 Stokksnes 半島需於入口的維京咖啡館購買門票（約 1000 ISK/人）。尋找退潮後潮間帶的平靜淺水灘，可拍出絕美的天空之鏡山體倒影。", query: "Vestrahorn" },
+          { seq: "5", name: "都皮沃古爾 (神仙蛋)", time: "19:00 - 19:45", lat: 64.6565, lng: -14.2844,
+            history: "冰島東部古老貿易港口之一，藝術家 Sigurður Guðmundsson 於 2009 年創作名為《Eggin í Gleðivík》的大型公共戶外裝置藝術。",
+            geo: "座落於東部深邃峽灣岬角，港邊沿著防波堤排列著 34 顆代表冰島本土築巢鳥類的花崗岩石蛋，外海直面壯麗的金字塔型 Bulandstindur 神山。",
+            guide: "適合在此稍作停留散步舒緩開車疲勞，其中最大的一顆石蛋代表冰島國鳥紅喉潛鳥（Red-throated Diver），港邊常有漁船停泊，風光純樸。", query: "Eggin í Gleðivík" }
+        ]
+      },
+      {
+        day: 7, date: "9/8 (二)", title: "東部峽灣 ➔ 彩虹小鎮", drive: "約 2 小時",
+        hotel: "Stóra Sandfell Rooms", hotelDesc: "連住免整理行李，今晚好好休息。", hotelLat: 65.1098, hotelLng: -14.4987, hotelUrl: "https://maps.app.goo.gl/vEPuGYMC4SjJ3uy16",
+        spots: [
+          { seq: "1", name: "Hengifoss 紅條紋瀑布", time: "09:30 - 12:00", lat: 65.0957, lng: -14.8894,
+            history: "冰島東部最具代表性的自然地標，紅黑相間的斷崖岩層宛如一本打開的地質史書，完整記錄了數百萬年來第三紀火山噴發與沉積交替的編年史。",
+            geo: "落差達 128 公尺，黑色玄武岩層間夾著由古代森林腐殖質風化沉積形成的鮮紅色紅土層（Paleosol）。步道中途還會經過壯麗的玄武岩環繞瀑布 Litlanesfoss。",
+            guide: "單程上坡徒步約 2.5 公里（耗時約 45–60 分鐘），沿途路徑維護良好但坡度略陡，建議攜帶登山杖節省體力，並攜帶足夠飲水。", query: "Hengifoss" },
+          { seq: "2", name: "塞濟斯菲厄澤 (Seyðisfjörður)", time: "13:00 - 16:00", lat: 65.2599, lng: -14.0101,
+            history: "電影《白日夢冒險王》男主角溜滑板狂飆入城的經典取景地！19 世紀由挪威捕鯨人建立，保留了大量全冰島最完好的木造古建築與港口風華。",
+            geo: "深藏在東部峽灣盡頭，三面被積雪峭壁與無數細長瀑布環繞，海灣水面如鏡面般平靜，是峽灣地形最完美的避風港。",
+            guide: "翻越 93 號高山公路時易遇濃霧，請減速慢行。抵達後漫步著名的粉彩彩虹石板步道通往淺藍色木教堂，並尋找孤獨的紅色電話亭。", query: "Seydisfjordur" },
+          { seq: "3", name: "Skaftfell Bistro", time: "14:00 - 15:30", lat: 65.2605, lng: -14.0090,
+            history: "結合當代視覺藝術展覽空間與餐飲的在地文化基地，由當地藝術家群體共同運營，是東部藝術家與各國旅人匯聚交流的溫馨核心。",
+            geo: "座落於塞濟斯菲厄澤小鎮中心一棟歷史悠久的老木屋內，空間散發濃郁的北歐復古木質溫馨氣息。",
+            guide: "推薦品嚐剛出爐的脆皮手工窯烤披薩、在地精釀生啤酒與冰島手作甜點蛋糕，二樓設有免費藝術圖書館與展覽室可自由參觀。", query: "Skaftfell Bistro" },
+          { seq: "4", name: "Egilsstaðir útsýnisstaður", time: "16:30 - 17:30", lat: 65.2750, lng: -14.4050,
+            history: "俯瞰東部首府與傳奇拉加爾湖（Lagarfljót）的制高點，湖中自古代維京時期即流傳著類似蘇格蘭尼斯湖水怪的「拉加爾湖水怪（Lagarfljótsormur）」傳說。",
+            geo: "位於 93 號公路翻越山口下切市區的半山腰，視野極度遼闊，將整個埃伊爾斯塔濟盆地、大片綠色針葉林與蜿蜒湖水盡收眼底。",
+            guide: "路旁設有安全的拓寬停車避車灣，非常適合在從彩虹小鎮返程的傍晚時分短暫停車，俯瞰夕陽斜照在平原河流上的壯觀全景。", query: "Egilsstaðir útsýnisstaður" }
+        ]
+      },
+      {
+        day: 8, date: "9/9 (三)", title: "磅礡雙瀑布 ➔ 前往米湖鑽石圈", drive: "約 2.5 小時",
+        hotel: "Peaceful Bedroom", hotelDesc: "連住 3 晚！鑽石圈核心據點。", hotelLat: 65.6412, hotelLng: -16.9142, hotelUrl: "https://maps.app.goo.gl/crMH941kEc81EGYFA",
+        spots: [
+          { seq: "1", name: "黛提瀑布 (Dettifoss 西岸)", time: "11:00 - 13:00", lat: 65.8147, lng: -16.3846,
+            history: "科幻史詩巨作《普羅米修斯》開場造物主外星人飲下黑水解體墜落的震撼取景地，完美詮釋並象徵了地球生命起源初期的混沌洪荒與自然狂暴力量。",
+            geo: "寬 100 公尺、落差 44 公尺，源自瓦特納冰川的菲約德勒姆冰河挾帶巨量泥沙奔騰直下，平均流量高達每秒 193 立方公尺，為全歐洲能量與水量最大的瀑布。",
+            guide: "建議行駛西岸（862 號公路），為全程鋪裝平整柏油路，停車場步行約 15 分鐘即可抵達最壯觀的近距離觀景平台，水氣泥霧極大需穿著全身雨衣保護相機設備。", query: "Dettifoss" },
+          { seq: "2", name: "Hafragilsfoss 峽谷瀑布", time: "13:30 - 14:30", lat: 65.8322, lng: -16.4003,
+            history: "屬於 Jökulsárgljúfur 國家公園大峽谷系統的一部分，深深刻畫並展現了遠古時期冰川潰決引發毀滅性大洪水摧枯拉朽雕琢大地的強大地質力量。",
+            geo: "位於黛提瀑布下游約 2 公里處，落差 27 公尺，深切於紅褐色的火山玄武岩峽谷之中，相較於上游，此處的視野更加開闊深邃，猶如火星地表。",
+            guide: "可從黛提瀑布步道往北徒步續行，或直接開車至專屬的峽谷觀景停車場，站在高聳懸崖頂端俯瞰河流在深谷中奔騰的壯美全貌，懸崖邊風大請注意安全。", query: "Hafragilsfoss" }
+        ]
+      },
+      {
+        day: 9, date: "9/10 (四)", title: "米湖地熱異世界 ➔ 溫泉放鬆", drive: "約 1 小時",
+        hotel: "Peaceful Bedroom", hotelDesc: "泡完溫泉回民宿舒服放鬆。", hotelLat: 65.6412, hotelLng: -16.9142, hotelUrl: "https://maps.app.goo.gl/crMH941kEc81EGYFA",
+        spots: [
+          { seq: "1", name: "Leirhnjúkur 火山地熱", time: "09:00 - 10:30", lat: 65.7175, lng: -16.8286,
+            history: "1975–1984 年「克拉夫拉火山大火（Krafla Fires）」期間經歷了高達 9 次猛烈噴發留下的冷卻熔岩原，是冰島近代火山活動最活躍、最核心的地質現場之一。",
+            geo: "漆黑崎嶇的熔岩原裂隙中至今仍不斷冒出嘶嘶作響的白色滾燙蒸汽，伴隨著鮮黃色的硫磺礦物結晶與點綴其間的藍綠色地熱水池，宛如地獄之門。",
+            guide: "請嚴格遵守步道標示並走在木棧道上，切勿為拍照而踏入非開放的鬆軟地表，該處地殼極薄且底層可能為數百度的高溫泥漿，有嚴重燙傷致命危險。", query: "Leirhnjukur" },
+          { seq: "2", name: "Hverir 泥漿地熱區", time: "10:45 - 12:00", lat: 65.6409, lng: -16.8078,
+            history: "古時冰島人曾在此大量開採純度極高的硫磺，並出口至歐洲大陸用於製造火藥與武器，如今則被妥善保護，成為冰島最富視覺衝擊的極端地熱保護區。",
+            geo: "完全無任何植被生長，地表因高濃度硫磺、二氧化矽與氧化鐵沉積呈現出明亮的鮮橘、棕紅與赭黃色，地面密佈著咕嘟沸騰的灰色泥漿池與冒著刺鼻煙霧的噴氣錐。",
+            guide: "該區域硫磺（硫化氫）氣味極度強烈刺鼻，呼吸道敏感者建議佩戴口罩；地面受蒸汽影響長年濕滑且泥濘黏稠，強烈建議穿著防水且易清潔的登山鞋。", query: "Hverir" },
+          { seq: "3", name: "惠爾山 (Hverfjall)", time: "12:30 - 14:00", lat: 65.6086, lng: -16.8714,
+            history: "約 2500 年前玄武岩岩漿在上升途中，劇烈遭遇淺層地下水，引發了極具毀滅性的水文火山噴發（Hydrovolcanic Eruption）而在一夕之間爆發形成。",
+            geo: "直徑長達 1 公里、深 140 公尺的巨型黑色凝灰岩凝灰火山錐（Tuff Ring），外觀極為對稱，毫無植被覆蓋，猶如一枚墜落地球的黑色巨型隕石坑。",
+            guide: "設有兩條指定的碎石登山步道（嚴禁在非步道斜坡攀爬以防滑坡侵蝕破壞地貌），攻頂約需 20 分鐘，火山口稜線步道可 360 度俯瞰整座米湖保護區全景。", query: "Hverfjall" },
+          { seq: "4", name: "洞穴溫泉 (Grjótagjá)", time: "14:15 - 15:00", lat: 65.6267, lng: -16.8831,
+            history: "18 世紀冰島著名法外之徒曾藏匿於此泡溫泉生活；近代更因美劇《權力遊戲》男女主角瓊恩雪諾與耶哥蕊特的浪漫定情戲在此取景而聞名全球。",
+            geo: "位於地表張裂大斷層深處的熔岩地下洞穴，洞內蓄著一汪深邃純淨、冒著騰騰熱氣的天然地熱水，在微弱天光折射下呈現不可思議的深藍色。",
+            guide: "自克拉夫拉火山連年噴發後，洞內地下水溫大幅上升且不穩定（常高達 50 度以上），目前已被明令僅供入內拍照參觀，嚴禁下水游泳沐浴。洞口岩石低矮請小心碰頭。", query: "Grjotagja Cave" },
+          { seq: "5", name: "米湖溫泉 (Mývatn Nature Baths)", time: "15:30 - 17:30", lat: 65.6308, lng: -16.8478,
+            history: "被譽為冰島北部的「藍湖」，於 2004 年正式對外開放營運，因地處偏遠北部，人潮遠較首都近郊的南部藍湖稀少，更能享受純粹的靜謐放鬆體驗。",
+            geo: "溫泉水由附近地熱發電廠深井抽取，富含大量對皮膚有益的礦物質、鹼性矽酸鹽與微量硫磺，水溫維持在舒適的 36–40°C，呈現如夢似幻的牛奶乳藍色。",
+            guide: "強烈建議提前於官方網站購票預約入場時段。池中設有木質水中吧檯，可直接感應手環購買冰涼生啤或飲料，並附設兩間直接利用地熱蒸汽加熱的天然桑拿房。", query: "Myvatn Nature Baths" }
+        ]
+      },
+      {
+        day: 10, date: "9/11 (五)", title: "神靈瀑布 ➔ 北之都", drive: "來回約 2 小時",
+        hotel: "Peaceful Bedroom", hotelDesc: "連住最後一晚，晚上守候極光。", hotelLat: 65.6412, hotelLng: -16.9142, hotelUrl: "https://maps.app.goo.gl/crMH941kEc81EGYFA",
+        spots: [
+          { seq: "1", name: "神靈瀑布 (Goðafoss)", time: "09:30 - 11:00", lat: 65.6828, lng: -17.5502,
+            history: "公元 1000 年，冰島最高法律演說人 Þorgeir 在議會裁決全國皈依基督教後，返家將自家珍藏的北歐異教神祇雕像（奧丁、索爾等）投入此瀑布中以示決心，瀑布因而得名「眾神之瀑」。",
+            geo: "寬 30 公尺、高 12 公尺，斯卡爾凡達河（Skjálfandafljót）水在火山熔岩原上被中央突出的堅硬岩石分割，形成完美對稱的優雅半圓形弧狀雙水幕，水色呈現迷人的藍綠色。",
+            guide: "瀑布東西兩側皆修築了完善的木棧道與觀景台。西側步道更可沿著岩石小徑下切至溪谷水邊，近距離仰望壯麗水花，攝影愛好者建議攜帶減光鏡拍攝絲絹流水。", query: "Godafoss Waterfall" },
+          { seq: "2", name: "阿克雷里大教堂", time: "12:00 - 13:00", lat: 65.6797, lng: -18.0906,
+            history: "由冰島國寶級建築大師 Guðjón Samúelsson 設計並於 1940 年落成，內部懸掛著一艘象徵庇佑出海漁民平安歸來的古老北歐帆船模型，是當地居民的精神信仰中心。",
+            geo: "矗立於阿克雷里市中心小山丘制高點上，俐落純粹的裝飾藝術（Art Deco）風格幾何階梯外觀，與周圍深邃的峽灣山景相互呼應，成為冰島北部的絕對地標。",
+            guide: "爬上教堂前方標誌性的寬闊長階梯，可轉身俯瞰整條 Hafnarstræti 步行街與峽灣港口全景。此外，市區所有路口的紅綠燈紅燈，皆被特別設計為溫暖的愛心造型。", query: "Akureyrarkirkja" },
+          { seq: "3", name: "阿克雷里老街漫步與名店", time: "13:00 - 15:30", lat: 65.6738, lng: -18.0865,
+            history: "阿克雷里自 18 世紀起即為冰島北部最大的航海貿易與漁業中心，至今老城區仍保留著大量色彩鮮豔的百年歷史木造倉庫與民居，充滿濃厚的北歐童話氣息。",
+            geo: "坐落在冰島最長的埃亞峽灣（Eyjafjörður）西南端底端，背山面海，得益於狹長峽灣形成的獨特微氣候，此地雖然逼近北極圈，氣候卻較同緯度地區溫暖宜人。",
+            guide: "極度推薦造訪全冰島公認最負盛名的冰淇淋創始老店「Brynja」，點選經典香草牛奶霜淇淋，並務必淋上招牌特製會瞬間凝固的黑巧克力醬（Dýfa）或焦糖甘草脆粒。", query: "Brynja Akureyri" }
+        ]
+      },
+      {
+        day: 11, date: "9/12 (六)", title: "北部賞鯨 ➔ 錫格呂菲厄澤", drive: "約 3 小時",
+        hotel: "Guesthouse Gimbur", hotelDesc: "享受戶外 Hot Tub 露天溫水池看海！", hotelLat: 65.9550, hotelLng: -20.0820, hotelUrl: "https://maps.app.goo.gl/yGeESBtc5PA48qXP9",
+        spots: [
+          { seq: "1", name: "Friends of Moby Dick 賞鯨", time: "09:00 - 12:00", lat: 65.9708, lng: -18.5306,
+            history: "達爾維克（Dalvík）為冰島傳統漁業重鎮，近年積極轉型，現已成為冰島北部乃至全歐洲鯨魚目擊率最高的專業賞鯨生態旅遊海港之一，致力於海洋保育。",
+            geo: "深邃平靜的埃亞峽灣海水營養鹽極其豐富，每年夏季吸引大量座頭鯨（Humpback Whale）、小鬚鯨、白喙斑紋海豚與鼠海豚聚集於此覓食繁衍。",
+            guide: "船公司會提供厚重專業的保暖防風連身衣。航程約 3 小時，航程尾聲船長常會安排旅客體驗傳統海釣，並於返港後現場將漁獲烤熟分享，務必攜帶暈船藥備用。", query: "Friends of Moby Dick Dalvik" },
+          { seq: "2", name: "錫格呂菲厄澤 (Siglufjörður)", time: "12:45 - 14:15", lat: 66.1511, lng: -18.9083,
+            history: "20 世紀初被稱為「大西洋的克朗代克（淘金熱）」，曾是全球最大的鯡魚捕撈加工首都，鼎盛時期全鎮曾創造冰島全國 20% 以上的出口總產值，盛極一時。",
+            geo: "冰島最北端城鎮之一，極度逼近北極圈，坐落於兩側巍峨積雪險峰夾峙的狹窄峽灣內。過去百年僅能靠海運或翻越險峻雪山進出，現已貫通現代化隧道聯接外界。",
+            guide: "小鎮色彩鮮豔的木屋沿著港口整齊排列，水面如鏡。鎮上設有世界知名的鯡魚時代博物館（Herring Era Museum），真實還原了當年漁業繁榮的黃金歲月，氛圍純樸。", query: "Siglufjörður" },
+          { seq: "3", name: "Glaumbær 草屋博物館", time: "15:00 - 16:30", lat: 65.6108, lng: -19.5042,
+            history: "歷史可追溯至公元 900 年維京定居時期，這裡曾是第一位在美洲大陸出生的歐洲嬰兒 Snorri Thorfinnsson 其母親的故居農場，充滿濃厚的薩迦（Saga）文學色彩。",
+            geo: "冰島因缺乏大型木材與堅固石材，先民發揮智慧，利用當地豐沛的火山泥炭塊與厚質草皮層層疊砌作為牆體與屋頂，具備極度卓越的天然保溫防風與隔熱效能。",
+            guide: "園區完整保存了 13 間相連的草皮泥炭屋、廚房、打鐵鋪與牧師起居室，內部展出大量 18–19 世紀維京農家日常生活農具與木雕編織家具，入內參觀需購買門票。", query: "Glaumbær Museum" },
+          { seq: "4", name: "Blönduóskirkja 鯨魚教堂", time: "17:00 - 17:30", lat: 65.6606, lng: -20.2978,
+            history: "由冰島知名建築師 Maggí Jónsson 耗時多年設計並於 1993 年正式落成，為冰島當代前衛宗教建築的經典代表作之一，徹底顛覆了傳統教堂的對稱尖塔格局。",
+            geo: "建築設計靈感完美取自周圍火山噴發時隆起的火山口熔岩錐，以及浮出大西洋海面的巨大鯨魚背鰭，灰白色的清水混凝土外觀在空曠原野上顯得格外醒目且充滿力量。",
+            guide: "座落於布倫迪歐斯（Blönduós）小鎮山坡上，建築結構極具現代幾何與雕塑美感，非常適合在此短暫停步拍攝極簡風格的建築攝影，隨後即可前往今晚的海景溫泉民宿。", query: "Blönduóskirkja" }
+        ]
+      },
+      {
+        day: 12, date: "9/13 (日)", title: "西北部奇岩 ➔ 斯奈山半島", drive: "約 3.5 小時",
+        hotel: "Olafsvik Guesthouse", hotelDesc: "連住 2 晚！方便隨時卡位拍教堂山黃昏。", hotelLat: 64.8942, hotelLng: -23.7083, hotelUrl: "https://maps.app.goo.gl/XhNz37TT4BSsNWJP8",
+        spots: [
+          { seq: "1", name: "巨人峽谷 (Kolugljúfur)", time: "09:00 - 10:15", lat: 65.3328, lng: -20.5706,
+            history: "以冰島民間神話傳說中的女巨人 Kolu 命名，相傳她曾在此峽谷中挖築巨大岩洞定居，並直接徒手在峽谷底部的湍流中抓取生鮭魚充飢，為峽谷增添了神秘色彩。",
+            geo: "深達 40–50 公尺、長約 1 公里的險峻地貌，維德達拉河（Víðidalsá）在峽谷前端形成多道連續奔騰的 Kolufossar 雙層急流瀑布，水流在狹窄岩縫中如藍綠色巨蟒奔騰。",
+            guide: "跨越峽谷的單線鐵橋兩端均設有安全的觀景木棧道，可俯瞰奔騰瀑布直衝深邃岩縫的壯美奇景。若走到無圍欄的天然岩盤區拍照，請務必遠離濕滑長滿青苔的懸崖邊緣。", query: "Kolugljúfur Canyon" },
+          { seq: "2", name: "Vatnsdalshólar 蟻丘群", time: "10:45 - 11:15", lat: 65.4986, lng: -20.3542,
+            history: "冰島民間三大具代表性的「數不清」奇景之一，1830 年冰島歷史最後一次執行死刑的刑場（即著名小說《死囚之舞》背景）亦位於此地附近。",
+            geo: "由史前瓦特恩斯達魯爾山谷發生超巨大規模的山體滑坡坍方（Landslide）崩落堆積而成，平原上散佈著數以百計大小不一、形似巨型蟻丘的圓錐形丘陵群。",
+            guide: "無須特地下車長途健行，車輛沿著 1 號環島公路行駛時即可欣賞這片綿延起伏、充滿奇異視覺節奏感的地貌，路旁設有安全的避車灣供短暫停留拍照。", query: "Vatnsdalshólar" },
+          { seq: "3", name: "犀牛石 (Hvítserkur)", time: "12:00 - 13:30", lat: 65.6063, lng: -20.6353,
+            history: "傳說中一隻來自北方的巨怪因憤怒企圖摧毀附近修道院的鐘樓，過於專注而未察覺破曉黎明，最終在陽光直射下化作海中巨石，永遠被定在了大西洋海岸邊。",
+            geo: "高 15 公尺的海中玄武岩殘丘，底部經千萬年海浪侵蝕雕琢出兩個天然對稱的拱門洞，形狀宛如一隻正在大西洋海邊低頭飲水的巨大犀牛或三腳遠古恐龍。",
+            guide: "需行駛 711 號坑窪碎石公路抵達。停車場設有俯瞰懸崖觀景台；退潮時強烈建議沿著陡峭小徑小心下切至黑沙灘底部，能以最佳仰角拍攝巨石與天空倒影。", query: "Hvítserkur" },
+          { seq: "4", name: "教堂山 (Kirkjufell) & 瀑布", time: "17:30 - 19:30", lat: 64.9333, lng: -23.3106,
+            history: "在全球爆紅美劇《權力遊戲（Game of Thrones）》中被設定為著名的「箭頭之山（Arrowhead Mountain）」，也是全冰島登上國際攝影比賽與明信片次數最多的地標名山。",
+            geo: "高 463 公尺的孤立冰蝕殘丘（Nunatak），歷經數次冰川時期冰川從兩側反覆削磨與侵蝕，最終形成了如同巫師草帽般獨特對稱且尖銳的幾何山形。",
+            guide: "經典明信片機位位於公路對側的教堂山雙層瀑布（Kirkjufellsfoss）上方步道，將潺潺流動的瀑布作為前景，與後方草帽山共同收入畫面。日落時分光線最為柔和立體。", query: "Kirkjufell Viewpoint" }
+        ]
+      },
+      {
+        day: 13, date: "9/14 (一)", title: "斯奈山半島大環線 ➔ 極光守候", drive: "約 1.5 小時",
+        hotel: "Olafsvik Guesthouse", hotelDesc: "連住免收行李，今晚在草帽山周邊守候極光！", hotelLat: 64.8942, hotelLng: -23.7083, hotelUrl: "https://maps.app.goo.gl/XhNz37TT4BSsNWJP8",
+        spots: [
+          { seq: "1", name: "Saxhóll Crater 火山口", time: "09:30 - 10:30", lat: 64.8511, lng: -23.9242,
+            history: "屬於斯奈山國家公園（Snæfellsjökull National Park）內保存最完整的古老火山口之一，約於 3000 年前歷經劇烈噴發形成，見證了半島活躍的火山歷史。",
+            geo: "高約 109 公尺的黑色火山渣錐（Cinder Cone），四周被廣袤無垠的苔蘚熔岩原與遠方的斯奈菲爾冰川（即凡爾納科幻小說《地心歷險記》地心入口）環抱。",
+            guide: "園方為保護地貌，特地修築了榮獲歐洲建築設計大獎的耐候鋼金屬螺旋階梯（約 380 階）直通火山口頂端，攀登輕鬆安全，頂端可 360 度俯瞰壯麗的內部結構與大西洋海景。", query: "Saxhóll Crater" },
+          { seq: "2", name: "Ingjaldshólskirkja 紅頂教堂", time: "11:00 - 12:00", lat: 64.9086, lng: -23.8542,
+            history: "建於 1903 年，是世界上第一座完全由混凝土建造的教堂。相傳著名航海家哥倫布於 1477 年冬季曾在此小鎮停留度冬，並在此蒐集前往新大陸的大西洋航海資料。",
+            geo: "坐落於開闊山丘之巔，筆直的柏油公路一路起伏向遠方白雪皚皚的山脈延伸，道路盡頭正是一座純白牆身、鮮紅屋頂的古老教堂，畫面極具電影感。",
+            guide: "被各國攝影師與旅人戲稱為「冰島視力檢查表」，最佳拍攝點是站在道路遠處的馬路正中央往上取景，能利用長焦壓縮感呈現出道路筆直延伸至神聖教堂的絕美對稱。", query: "Ingjaldshólskirkja" },
+          { seq: "3", name: "Ólafsvíkurkirkja 現代教堂", time: "12:15 - 12:45", lat: 64.8936, lng: -23.7067,
+            history: "於 1967 年正式落成啟用，是冰島最早打破傳統長方形十字架格局的前衛現代主義宗教建築代表之一，引領了冰島現代教堂的建築風潮。",
+            geo: "建築師 Guðrún Jónsdóttir 巧妙將外觀設計為傾斜的三角形帆船結構，完美呼應並致敬了奧拉夫斯維克鎮數百年來與大西洋搏鬥的航海與捕魚歷史。",
+            guide: "座落於今晚住宿的小鎮中心內，純白三角形幾何結構在藍天與後方險峻岩山映襯下顯得格外純淨俐落，內部亦有設計精美的彩色玻璃花窗可入內安靜參觀。", query: "Ólafsvíkurkirkja" },
+          { seq: "4", name: "黑教堂 (Búðakirkja)", time: "13:45 - 15:15", lat: 64.8226825, lng: -23.3845952,
+            history: "歷史可追溯至 1703 年，現存木造建築重建於 1848 年。早期當地婦女 Steinunn 克服教會強烈反對，堅持募資重建了這座代表信仰純粹的黑木教堂。",
+            geo: "孤零零地矗立在荒涼的 Búðahraun 黑色熔岩原與金色野草甸之間，木質外牆塗抹天然瀝青作為防腐防潮保護層，因而呈現出極致的純黑色澤。",
+            guide: "教堂被低矮的火山石圍牆與古老墓園環繞，背靠大海，散發出世界盡頭特有的極致孤獨與莊嚴感。風勢通常極大，拍攝時建議找尋周邊金黃色苔草作為前景對比。", query: "Búðakirkja" }
+        ]
+      },
+      {
+        day: 14, date: "9/15 (二)", title: "銀圈探險 ➔ 首都自由行", drive: "約 3 小時",
+        hotel: "Summerday guesthouse", hotelDesc: "回到雷克雅維克市區，生活機能齊全。", hotelLat: 64.1315, hotelLng: -21.8790, hotelUrl: "https://maps.app.goo.gl/WyQ7yjkfCBkQknW48",
+        spots: [
+          { seq: "1", name: "熔岩瀑布 (Hraunfossar)", time: "09:00 - 10:30", lat: 64.7028, lng: -20.9781,
+            history: "朗格冰川（Langjökull）融水滲入地底歷經數十公里地下過濾後噴湧而出。上游相鄰的 Barnafoss 則流傳著兩名孩童獨自渡越天然石橋不幸落水溺斃的悲傷古老傳說。",
+            geo: "極為罕見的地下滲流湧泉瀑布群，清澈冰涼的乳藍色泉水自長達 900 公尺的 Hallmundarhraun 多孔熔岩層邊緣如千絲萬縷般均勻噴湧匯入白河（Hvítá）。",
+            guide: "園區設有長度適中的環形木棧道與橫跨河谷的觀景橋，沿途秋季時分周邊的樺樹林會轉為一片金黃，與藍綠色的溪流形成強烈對比，景色極具北歐詩意與層次感。", query: "Hraunfossar" },
+          { seq: "2", name: "The Cave Vidgelmir", time: "11:00 - 12:30", lat: 64.7503, lng: -20.8039,
+            history: "公元 930 年左右火山猛烈噴發形成的天然地質奇蹟，考古學家曾於洞內深處發掘出維京定居時期的精美珠寶首飾與古人類生活生火的遺存痕跡。",
+            geo: "總體積超過 15 萬立方公尺，為全冰島最大、保存最完好的火山熔岩管（Lava Tube）巨型洞穴，內部保留著極為罕見且脆弱的熔岩鐘乳石與常年不化的冰柱結晶群。",
+            guide: "必須參加官方 1 小時專業導覽團，入內需配戴園方提供的專業安全頭盔與頭燈。洞內已修築平整的木棧道與柔和的照明系統，氣溫常年維持在 0–4°C 務必穿著保暖外套。", query: "The Cave Vidgelmir" },
+          { seq: "3", name: "雷克雅維克彩虹街 & 購物", time: "14:30 - 16:30", lat: 64.1458, lng: -21.9312,
+            history: "Laugavegur 原意為「洗衣之路」，早期首都婦女皆沿著這條道路前往地熱溫泉泉源洗衣服，如今已發展為全冰島最熱鬧繁華的精品、餐飲與文創大道。",
+            geo: "座落於首都核心老城區，地勢微幅起伏，其中最著名的彩虹街（Skólavörðustígur）筆直正對著宏偉的哈爾格林姆大教堂，是爭取平權與包容的文化象徵。",
+            guide: "極度推薦在此選購冰島純手工羊毛衫（Lopapeysa）、海鸚與北極狐文創紀念品、Omnom 頂級巧克力與火山岩鹽伴手禮，沿途咖啡館林立，適合悠閒散步。", query: "Rainbow Street Reykjavik" },
+          { seq: "4", name: "Sky Lagoon 無邊際溫泉", time: "18:00 - 20:30", lat: 64.1167, lng: -21.9472,
+            history: "於 2021 年全新奢華落成開幕，建築設計完美融合了冰島傳統草皮泥炭屋工藝與現代無邊際海景水療理念，迅速成為冰島首都圈最頂級的溫泉指標。",
+            geo: "座落於科帕沃厄爾（Kópavogur）突出的海岸峭壁邊緣，無邊際的溫泉水面與浩瀚的大西洋海平面在視覺上達到無縫相融的驚艷效果，不時可見海鳥飛掠。",
+            guide: "強烈建議預訂 Pure Pass 體驗名聞遐邇的「七步儀式」：溫泉 ➔ 冷水池 ➔ 全海景桑拿 ➔ 冷霧 ➔ 身體磨砂 ➔ 蒸氣房 ➔ 淋浴，徹底洗淨環島駕駛的全部疲憊。", query: "Sky Lagoon" }
+        ]
+      },
+      {
+        day: 15, date: "9/16 (三)", title: "藍湖 ➔ 半島 ➔ 帶車回市區", drive: "約 1.5 小時",
+        hotel: "Summerday guesthouse", hotelDesc: "最後一晚！晚上整理行李，準備明早凌晨出發去機場還車。", hotelLat: 64.1315, hotelLng: -21.8790, hotelUrl: "https://maps.app.goo.gl/WyQ7yjkfCBkQknW48",
+        spots: [
+          { seq: "1", name: "哈帕音樂廳 (Harpa)", time: "09:30 - 11:00", lat: 64.1503, lng: -21.9331,
+            history: "榮獲歐盟當代建築密斯·凡·德羅獎，由冰島裔丹麥藝術家 Olafur Eliasson 參與設計，雖歷經 2008 年金融海嘯破產危機仍堅持完工，象徵冰島文化重生的堅韌意志。",
+            geo: "座落於雷克雅維克舊港口水岸邊，幾何外牆由數千塊不同角度的十二面體鋼骨玻璃磚構成，完美模仿並呼應了冰島火山玄武岩獨特的六角結晶構造。",
+            guide: "可免費入內參觀壯闊的中庭與各層樓梯，不同時間的陽光穿透彩色玻璃會在室內投射出如萬花筒般變幻莫測的迷人光影，是室內人像攝影的絕佳地點。", query: "Harpa Concert Hall" },
+          { seq: "2", name: "藍湖溫泉 (Blue Lagoon)", time: "12:00 - 14:30", lat: 63.8804, lng: -22.4495,
+            history: "世界二十大頂級溫泉之首。1976 年鄰近地熱發電廠排放的多餘地熱水在熔岩原匯聚，當地員工意外發現其對皮膚疾病有顯著舒緩功效，因而逐漸揚名全球。",
+            geo: "深層地熱海水在地下 2000 公尺處加熱後湧出，富含豐富的白矽泥（Silica）、藍綠藻與特殊礦物鹽，在日光折射下散發出極致夢幻的乳白色天藍光澤。",
+            guide: "門票極度搶手需提前數週於官網預訂。下水前請務必在頭髮上塗滿厚厚的護髮乳並盤起，以防高濃度礦物質使髮絲乾澀打結，池中可免費塗抹白矽泥面膜去角質。", query: "Blue Lagoon Iceland" },
+          { seq: "3", name: "跨越兩大洲之橋", time: "15:00 - 17:30", lat: 63.8683, lng: -22.6756,
+            history: "為紀念著名維京探險家萊夫·埃里克森（Leif Erikson）於公元 1000 年代表歐洲人首次登陸美洲大陸而特別命名建立，別稱「Leif the Lucky's Bridge」。",
+            geo: "橫跨在雷克雅內斯半島歐亞板塊與北美洲板塊張裂形成的地表大砂石裂谷之上，以實體橋樑的形式，視覺化了板塊構造學說中兩大板塊大陸持續分離的地質現象。",
+            guide: "橋樑正中央立有清晰的板塊交界標示牌，旅人可在此拍下「一腳踏在歐洲板塊、另一腳踏在北美洲板塊」的獨特紀念照，周邊佈滿黑色火山砂礫。", query: "Bridge America Continent" }
+        ]
+      },
+      {
+        day: 16, date: "9/17 (四)", title: "凌晨還車 ➔ 機場退稅 ➔ 登機", drive: "機場還車 / 步行",
+        hotel: "搭機返程", hotelDesc: "結束 16 天冰島探險之旅！", hotelLat: 63.9850, hotelLng: -22.6056, hotelUrl: "https://maps.app.goo.gl/8nSAnppWNo46s4iRA",
+        spots: [
+          { seq: "1", name: "凌晨退房 ➔ 機場周邊加油", time: "02:40 - 03:20", lat: 63.9833, lng: -22.5333,
+            history: "凌晨告別世界上最純淨美麗的冰火之國，帶著 15 天自駕 2500 公里的滿滿回憶與照片，準備踏上歸途。",
+            geo: "自雷克雅維克市區出發，沿著 41 號雙向快速公路橫越雷克雅內斯半島廣袤的熔岩原，凌晨車流極少但需注意突然竄出的羊群或強陣風。",
+            guide: "請務必在接近機場的 Keflavík 鎮上 24 小時自助加油站（如 N1、Orkan）將油箱加至 100% 滿油，並保留收據以備查驗。", query: "Keflavík, Iceland" },
+          { seq: "2", name: "Blue Car Rental 還車", time: "03:30 - 03:45", lat: 63.9829, lng: -22.6105,
+            history: "圓滿結束自駕旅程。凌晨時段多數車行櫃檯尚未營業，冰島租車業普遍提供便利的「Drop-box 自助還車」機制。",
+            geo: "位於機場航廈旁的步行距離內，周邊多為租車公司與停車場，凌晨時分周邊非常寧靜。",
+            guide: "抵達車行後，請將車輛停放在指定車位。下車前務必清空車內垃圾、再次環車錄影拍照（含油表），最後將車鑰匙投入門口的 Key Drop-box 中，即可直接步行 3 分鐘前往航廈。", query: "Blue Car Rental Keflavik Airport" },
+          { seq: "3", name: "機場退稅與登機", time: "04:00 - 07:30", lat: 63.9850, lng: -22.6056,
+            history: "滿載冰島壯麗的極光、萬年冰川、咆哮瀑布與異星地熱等震撼回憶，於凱夫拉維克國際機場順利啟程返航。",
+            geo: "凱夫拉維克國際機場出境大廳，凌晨時段即開始湧入大量早班機旅客。",
+            guide: "持購物退稅單於海關櫃檯旁的自助電子退稅機掃描條碼（選擇信用卡退稅極快免手續費）。確認行李為直掛（免提領）後，託運行李通過安檢，並於 07:30 準時登機！", query: "Keflavík International Airport" }
+        ]
+      }
+    ];
+
+    const hotelsList = [
+      { name: "Reykjavík Central Guesthouse", date: "9/2 - 9/3 (1晚)", loc: "雷克雅維克市區", url: "https://maps.app.goo.gl/8nSAnppWNo46s4iRA" },
+      { name: "Heiðarstekkur 8Ó", date: "9/3 - 9/4 (1晚)", loc: "自流井 (Selfoss) 周邊", url: "https://maps.app.goo.gl/oQ5LkJo3M5sLSAYA8" },
+      { name: "Little Hemlulundur", date: "9/4 - 9/6 (連住2晚)", loc: "維克 (Vík) / 柯爾居拜亞爾周邊", url: "https://maps.app.goo.gl/QGen7y45ZHrR92X59" },
+      { name: "Skyrhúsið Guesthouse", date: "9/6 - 9/7 (1晚)", loc: "冰河湖周邊 (近 Skaftafell 冰川)", url: "https://maps.app.goo.gl/8zCWZ1nG2PdoH21j6" },
+      { name: "Stóra Sandfell Rooms and Cottages", date: "9/7 - 9/9 (連住2晚)", loc: "埃伊爾斯塔濟 (東部峽灣)", url: "https://maps.app.goo.gl/vEPuGYMC4SjJ3uy16" },
+      { name: "Peaceful Bedroom by the Diamond Circle", date: "9/9 - 9/12 (連住3晚)", loc: "米湖 / 鑽石圈周邊", url: "https://maps.app.goo.gl/crMH941kEc81EGYFA" },
+      { name: "Guesthouse Gimbur", date: "9/12 - 9/13 (1晚)", loc: "西北部 (斯卡加峽灣)", url: "https://maps.app.goo.gl/yGeESBtc5PA48qXP9" },
+      { name: "Olafsvik Guesthouse", date: "9/13 - 9/15 (連住2晚)", loc: "斯奈山半島 (奧拉夫斯維克/教堂山)", url: "https://maps.app.goo.gl/XhNz37TT4BSsNWJP8" },
+      { name: "Summerday guesthouse", date: "9/15 - 9/17 (連住2晚)", loc: "雷克雅維克市區", url: "https://maps.app.goo.gl/WyQ7yjkfCBkQknW48" }
+    ];
+
+    let currentDayIdx = 0;
+    let map = null;
+    let markersLayer = null;
+    let userLocation = null;
+    let isTrackingGps = false;
+    let userMarker = null; 
+    let watchId = null; 
+    let isMenuOpen = false;
+    let isMapOpen = false;
+
+    window.onload = function() {
+      initLeafletMap();
+      renderDaysBar();
+      renderTimeline(0);
+      renderHotels();
+      updateMapForDay(0);
+      startTaiwanClock(); // 啟動台灣時鐘
+    };
+
+    // 即時台灣時間時鐘
+    function startTaiwanClock() {
+      const clockEl = document.getElementById('twClock');
+      function updateTime() {
+        const now = new Date();
+        // 轉換為台灣時間 (GMT+8)
+        const options = { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false };
+        const timeString = new Intl.DateTimeFormat('zh-TW', options).format(now);
+        const dateOptions = { timeZone: 'Asia/Taipei', month: 'numeric', day: 'numeric', weekday: 'short' };
+        const dateString = new Intl.DateTimeFormat('zh-TW', dateOptions).format(now);
+        clockEl.innerText = `🇹🇼 台灣 ${dateString} ${timeString}`;
+      }
+      updateTime();
+      setInterval(updateTime, 1000);
+    }
+
+    function initLeafletMap() {
+      map = L.map('map', { zoomControl: false, attributionControl: false }).setView([64.9631, -19.0208], 7);
+      L.control.zoom({ position: 'topright' }).addTo(map);
+      L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19 }).addTo(map);
+      markersLayer = L.layerGroup().addTo(map);
+    }
+
+    function toggleMenu() {
+      isMenuOpen = !isMenuOpen;
+      const menu = document.getElementById('sideMenu');
+      const overlay = document.getElementById('menuOverlay');
+      if (isMenuOpen) {
+        menu.classList.add('open');
+        overlay.classList.add('open');
+      } else {
+        menu.classList.remove('open');
+        overlay.classList.remove('open');
+      }
+    }
+
+    function toggleMap() {
+      isMapOpen = !isMapOpen;
+      const workspace = document.querySelector('.app-workspace');
+      const fab = document.getElementById('fabMap');
+      
+      if (isMapOpen) {
+        workspace.classList.add('map-open');
+        fab.innerHTML = "🔽 收起地圖";
+        
+        setTimeout(() => {
+          if (map) {
+            map.invalidateSize(true);
+            updateMapForDay(currentDayIdx);
+          }
+        }, 400); 
+      } else {
+        workspace.classList.remove('map-open');
+        fab.innerHTML = "🗺️ 展開地圖";
+      }
+    }
+
+    function renderDaysBar() {
+      const bar = document.getElementById('daySelectorBar');
+      bar.innerHTML = tripData.map((d, idx) => `
+        <div class="day-btn ${idx === currentDayIdx ? 'active' : ''}" onclick="selectDay(${idx})">
+          <span>DAY ${d.day}</span>
+          <span>${d.date.split(' ')[0]}</span>
+        </div>
+      `).join('');
+    }
+
+    function selectDay(dayIdx) {
+      currentDayIdx = dayIdx;
+      renderDaysBar();
+      renderTimeline(dayIdx);
+      updateMapForDay(dayIdx);
+
+      const btns = document.querySelectorAll('.day-btn');
+      if (btns[dayIdx]) btns[dayIdx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+      if (isTrackingGps && userLocation) fetchDistanceMatrixOSRM(userLocation.lat, userLocation.lng);
+    }
+
+    function renderTimeline(dayIdx) {
+      const d = tripData[dayIdx];
+      const container = document.getElementById('timelineContainer');
+
+      const spotsHtml = d.spots.map((s, sIdx) => {
+        
+        let alertHtml = '';
+        if (s.name.includes("犀牛石")) {
+            alertHtml = `<div class="route-alert"><div class="alert-icon">🚧</div><div style="color: #e2e8f0;"><strong style="color: var(--accent-amber);">Sportage AWD 路況提醒：</strong><br>前往犀牛石的 <strong>711 號公路</strong> 為未鋪裝碎石路，坑洞極多。請務必將車速降至 <strong>30 km/h 以下</strong>，避免底盤刮傷與輪胎受損。</div></div>`;
+        } else if (s.title && s.title.includes("東部峽灣自駕")) {
+            alertHtml = `<div class="route-alert"><div class="alert-icon">🚧</div><div style="color: #e2e8f0;"><strong style="color: var(--accent-amber);">Sportage AWD 路況提醒：</strong><br>若導航指示 <strong>939 號公路 (Oxi Pass)</strong>，該路段為陡峭碎石山路。雖四驅可通行，但遇雨雪極滑，建議改走 1 號海岸線柏油路較為安全。</div></div>`;
+        } else if (s.name.includes("東部峽灣自駕")) {
+            alertHtml = `<div class="route-alert"><div class="alert-icon">🚧</div><div style="color: #e2e8f0;"><strong style="color: var(--accent-amber);">Sportage AWD 路況提醒：</strong><br>若導航指示 <strong>939 號公路 (Oxi Pass)</strong>，該路段為陡峭碎石山路。雖四驅可通行，但遇雨雪極滑，建議改走 1 號海岸線柏油路較為安全。</div></div>`;
+        }
+
+        return `
+          <div class="spot-card" id="spotCard-${sIdx}" data-lat="${s.lat}" data-lng="${s.lng}" onclick="focusSpotOnMap(${sIdx}, ${s.lat}, ${s.lng})">
+            <div class="spot-body">
+              <div class="spot-header">
+                <span class="spot-title">${s.seq}. ${s.name}</span>
+                <span class="spot-time">${s.time}</span>
+              </div>
+              <div id="distBadge-${sIdx}" class="spot-live-distance" style="display:none;">🚗 估算路程中...</div>
+              <div class="spot-detail-block">
+                <div class="detail-section"><strong>📜 歷史與文化背景：</strong>${s.history}</div>
+                <div class="detail-section"><strong>🌋 地質構造與成因：</strong>${s.geo}</div>
+                <div class="detail-section"><strong>🧭 遊玩與安全指南：</strong>${s.guide}</div>
+              </div>
+              ${alertHtml}
+              <a class="btn-nav-inline" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s.query)}" target="_blank" rel="noopener" onclick="event.stopPropagation();">
+                📍 在 Google Maps 查看地點
+              </a>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <div class="day-overview-card">
+          <div class="day-overview-header">
+            <span class="day-heading">DAY ${d.day}｜${d.date}</span>
+            <span class="drive-badge">🚗 ${d.drive}</span>
+          </div>
+          <div style="font-size:0.84rem; color:var(--accent-cyan); font-weight:700;">${d.title}</div>
+        </div>
+        ${spotsHtml}
+        <div class="stay-box" onclick="focusSpotOnMap(-1, ${d.hotelLat}, ${d.hotelLng})">
+          <div class="stay-header">🏠 今日住宿地 / 終點</div>
+          <div class="stay-name">${d.hotel}</div>
+          <div class="stay-desc">${d.hotelDesc}</div>
+          <a class="btn-nav-inline" style="background:rgba(16,185,129,0.25); border:1px solid var(--accent-emerald); color:var(--accent-emerald);" href="${d.hotelUrl}" target="_blank" rel="noopener" onclick="event.stopPropagation();">
+            📍 在 Google Maps 查看位置
+          </a>
+        </div>
+      `;
+    }
+
+    function updateMapForDay(dayIdx) {
+      if (!map) return;
+      markersLayer.clearLayers();
+      const d = tripData[dayIdx];
+      const latLngs = [];
+
+      d.spots.forEach((s, sIdx) => {
+        const icon = L.divIcon({ className: 'custom-marker', html: `${s.seq}`, iconSize: [26, 26], iconAnchor: [13, 13] });
+        const marker = L.marker([s.lat, s.lng], { icon: icon }).addTo(markersLayer);
+        marker.bindPopup(`<b>${s.seq}. ${s.name}</b><br><span style="font-size:12px; color:#64748b;">${s.time}</span>`);
+        marker.on('click', () => focusSpotOnMap(sIdx, s.lat, s.lng));
+        latLngs.push([s.lat, s.lng]);
+      });
+
+      if (d.hotelLat && d.hotelLng) {
+        const hotelIcon = L.divIcon({ className: 'custom-marker hotel-marker', html: '🏠', iconSize: [28, 28], iconAnchor: [14, 14] });
+        const hotelMarker = L.marker([d.hotelLat, d.hotelLng], { icon: hotelIcon }).addTo(markersLayer);
+        hotelMarker.bindPopup(`<b>🏠 ${d.hotel}</b><br><span style="font-size:12px; color:#10b981;">今日終點位置</span>`);
+        hotelMarker.on('click', () => focusSpotOnMap(-1, d.hotelLat, d.hotelLng));
+        latLngs.push([d.hotelLat, d.hotelLng]);
+      }
+
+      if (latLngs.length > 0 && isMapOpen) {
+         setTimeout(() => map.fitBounds(latLngs, { padding: [40, 40], maxZoom: 13 }), 300);
+      }
+    }
+
+    function focusSpotOnMap(sIdx, lat, lng) {
+      highlightCard(sIdx);
+      
+      if (!isMapOpen && window.innerWidth <= 860) {
+        toggleMap();
+      }
+
+      if (!map) return;
+      setTimeout(() => {
+        map.flyTo([lat, lng], 13, { animate: true, duration: 0.8 });
+      }, isMapOpen ? 350 : 0);
+    }
+
+    function highlightCard(sIdx) {
+      document.querySelectorAll('.spot-card').forEach(c => c.classList.remove('selected'));
+      if (sIdx >= 0) {
+        const activeCard = document.getElementById(`spotCard-${sIdx}`);
+        if (activeCard) {
+          activeCard.classList.add('selected');
+          activeCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        }
+      }
+    }
+
+    function toggleGpsTracking() {
+      const btn = document.getElementById('btnGpsToggle');
+      
+      if (isTrackingGps) {
+        isTrackingGps = false;
+        if (watchId) navigator.geolocation.clearWatch(watchId);
+        if (userMarker && map) map.removeLayer(userMarker);
+        userMarker = null;
+        
+        btn.innerText = "📡 定位";
+        btn.style.background = "rgba(56, 189, 248, 0.15)";
+        btn.style.color = "var(--accent-cyan)";
+        document.querySelectorAll('.spot-live-distance').forEach(el => el.style.display = 'none');
+        return;
+      }
+      
+      isTrackingGps = true;
+      btn.innerText = "⏳ 定位中...";
+      btn.style.background = "var(--accent-amber)";
+      btn.style.borderColor = "var(--accent-amber)";
+      btn.style.color = "#000";
+
+      if (!navigator.geolocation) {
+        alert("您的瀏覽器或裝置不支援 GPS 定位。");
+        toggleGpsTracking();
+        return;
+      }
+
+      let lastOsrmFetchTime = 0;
+
+      watchId = navigator.geolocation.watchPosition(
+        (position) => {
+          userLocation = { lat: position.coords.latitude, lng: position.coords.longitude };
+          btn.innerText = "✅ 估算中";
+
+          if (!userMarker) {
+            userMarker = L.circleMarker([userLocation.lat, userLocation.lng], {
+              radius: 7, fillColor: "#38bdf8", color: "#ffffff", weight: 2, opacity: 1, fillOpacity: 1
+            }).addTo(map);
+            if (isMapOpen) map.flyTo([userLocation.lat, userLocation.lng], 12, { animate: true });
+          } else {
+            userMarker.setLatLng([userLocation.lat, userLocation.lng]);
+          }
+
+          const now = Date.now();
+          if (now - lastOsrmFetchTime > 30000) {
+            fetchDistanceMatrixOSRM(userLocation.lat, userLocation.lng);
+            lastOsrmFetchTime = now;
+          }
+        },
+        (error) => {
+          const fallback = confirm("未能取得即時 GPS 訊號。\n是否模擬以「雷克雅維克市區」為出發點進行測試？");
+          if (fallback) {
+            userLocation = { lat: 64.1466, lng: -21.9426 };
+            btn.innerText = "🧪 測試模式";
+            
+            if (!userMarker) {
+              userMarker = L.circleMarker([userLocation.lat, userLocation.lng], {
+                radius: 7, fillColor: "#38bdf8", color: "#ffffff", weight: 2, fillOpacity: 1
+              }).addTo(map);
+              if (isMapOpen) map.flyTo([userLocation.lat, userLocation.lng], 12);
+            }
+            fetchDistanceMatrixOSRM(userLocation.lat, userLocation.lng);
+          } else {
+            toggleGpsTracking();
+          }
+        },
+        { enableHighAccuracy: true, timeout: 10000, maximumAge: 2000 }
+      );
+    }
+
+    function fetchDistanceMatrixOSRM(originLat, originLng) {
+      const spots = tripData[currentDayIdx].spots;
+      if (spots.length === 0) return;
+      let coords = `${originLng},${originLat}`;
+      spots.forEach(s => { coords += `;${s.lng},${s.lat}`; });
+      const url = `https://router.project-osrm.org/table/v1/driving/${coords}?sources=0&annotations=duration,distance`;
+
+      fetch(url)
+        .then(res => res.json())
+        .then(data => {
+          if (data.code === 'Ok') {
+            const durations = data.durations[0];
+            const distances = data.distances[0];
+            spots.forEach((s, sIdx) => {
+              const badge = document.getElementById(`distBadge-${sIdx}`);
+              if (badge) {
+                badge.style.display = "inline-flex";
+                const distKm = (distances[sIdx + 1] / 1000).toFixed(1);
+                const durMin = Math.round(durations[sIdx + 1] / 60);
+                if (distKm > 0 && durMin > 0) {
+                   const hr = Math.floor(durMin / 60);
+                   const min = durMin % 60;
+                   const timeText = hr > 0 ? `${hr}小時 ${min}分` : `${min}分鐘`;
+                   badge.innerHTML = `🚗 距目前位置：<strong>${distKm} 公里</strong>（約 ${timeText}）`;
+                } else {
+                   badge.innerHTML = `🚗 跨海或無直達公路`;
+                }
+              }
+            });
+          }
+        }).catch(err => console.error("OSRM 估算失敗:", err));
+    }
+
+    function renderHotels() {
+      const container = document.getElementById('hotelsContent');
+      container.innerHTML = hotelsList.map(h => `
+        <div class="hotel-box">
+          <div>
+            <div style="font-size:0.75rem; color:var(--accent-cyan); font-weight:700;">${h.date}</div>
+            <div style="font-size:0.98rem; font-weight:700; color:#fff;">${h.name}</div>
+            <div style="font-size:0.78rem; color:var(--text-muted);">📍 ${h.loc}</div>
+          </div>
+          <a class="btn-nav-inline" style="width:auto; padding:6px 14px;" href="${h.url}" target="_blank" rel="noopener">
+            📍 在 Google Maps 查看
+          </a>
+        </div>
+      `).join('');
+    }
+
+    function switchGlobalTab(tab) {
+      if (isMenuOpen) toggleMenu();
+      
+      document.querySelectorAll('.menu-item').forEach(t => t.classList.remove('active'));
+      document.getElementById(`menu-${tab}`).classList.add('active');
+      
+      document.querySelectorAll('.overlay-view').forEach(v => v.classList.remove('active'));
+      
+      const fab = document.getElementById('fabMap');
+      
+      if (tab === 'itinerary') {
+        if (fab) fab.style.display = 'flex';
+        if (map && isMapOpen) setTimeout(() => map.invalidateSize(), 200);
+      } else {
+        if (fab) fab.style.display = 'none';
+        if (tab === 'hotels') document.getElementById('viewHotels').classList.add('active');
+        if (tab === 'flights') document.getElementById('viewFlights').classList.add('active');
+        if (tab === 'guide') document.getElementById('viewGuide').classList.add('active');
+      }
+    }
+  </script>
+</body>
+</html>
