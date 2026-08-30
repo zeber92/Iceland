@@ -305,22 +305,22 @@
 
     #map { width: 100%; height: 100%; z-index: 10; }
 
-    .fab-map {
+        .fab-map {
       position: fixed;
       bottom: calc(20px + env(safe-area-inset-bottom));
       right: 20px;
       background: linear-gradient(135deg, var(--accent-blue), var(--accent-cyan));
       color: #fff;
       border: none;
-      border-radius: 50px;
-      padding: 12px 20px;
-      font-weight: 800;
-      font-size: 0.9rem;
+      width: 50px;
+      height: 50px;
+      border-radius: 50%;
+      font-size: 1.2rem;
       box-shadow: 0 4px 14px rgba(2, 132, 199, 0.5);
       z-index: 900;
       display: flex;
       align-items: center;
-      gap: 6px;
+      justify-content: center;
       cursor: pointer;
       transition: transform 0.1s;
     }
@@ -448,7 +448,8 @@
     </div>
 
     <!-- 浮動展開地圖按鈕 -->
-    <button class="fab-map" id="fabMap" onclick="toggleMap()">🗺️ 展開地圖</button>
+    <button class="fab-map" id="fabMap" onclick="toggleMap()">🗺️</button>
+
 
     <!-- Overlays -->
     <div id="viewHotels" class="overlay-view">
@@ -1106,14 +1107,14 @@
       }
     }
 
-    function toggleMap() {
+        function toggleMap() {
       isMapOpen = !isMapOpen;
       const workspace = document.querySelector('.app-workspace');
       const fab = document.getElementById('fabMap');
       
       if (isMapOpen) {
         workspace.classList.add('map-open');
-        fab.innerHTML = "🔽 收起地圖";
+        fab.innerHTML = "🔽"; // 展開時顯示關閉圖示
         
         setTimeout(() => {
           if (map) {
@@ -1123,9 +1124,10 @@
         }, 400); 
       } else {
         workspace.classList.remove('map-open');
-        fab.innerHTML = "🗺️ 展開地圖";
+        fab.innerHTML = "🗺️"; // 收起時顯示地圖圖示
       }
     }
+
 
     function renderDaysBar() {
       const bar = document.getElementById('daySelectorBar');
